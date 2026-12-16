@@ -1,0 +1,8 @@
+# Code owners are requested automatically on every PR.
+*                    @gouravgujariya
+
+# Extra-sensitive areas — keep owners small and senior.
+/.github/            @gouravgujariya
+/wrangler.jsonc      @gouravgujariya
+/migrations/         @gouravgujariya
+/SECURITY.md         @gouravgujariya

@@ -1,0 +1,28 @@
+# Dependabot opens weekly PRs for npm packages and pinned GitHub Actions.
+# They target the dev branch and are promoted like any other change.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      cloudflare:
+        patterns: ["wrangler", "@cloudflare/*"]
+      dev-tooling:
+        dependency-type: development
+        exclude-patterns: ["wrangler", "@cloudflare/*"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "chore(ci)"

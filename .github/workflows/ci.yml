@@ -1,0 +1,84 @@
+# CI — quality gate for every pull request (and reused by deploy.yml).
+# Branches dev / uat / release are the three environments.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, uat, release]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  promotion-guard:
+    name: Promotion guard
+    # Enforces the promotion path: feature → dev → uat → release.
+    # hotfix/* may target release (and must then be merged back down).
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check source and target branches
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then echo "Not a pull request — nothing to check."; exit 0; fi
+          ok=false
+          case "$BASE" in
+            dev)     ok=true ;;                                                # feature/*, fix/*, back-merges
+            uat)     [[ "$HEAD" == "dev" || "$HEAD" == "release" || "$HEAD" == hotfix/* ]] && ok=true ;;
+            release) [[ "$HEAD" == "uat" || "$HEAD" == hotfix/* ]] && ok=true ;;
+          esac
+          if [ "$ok" != true ]; then
+            echo "::error::Pull requests into '$BASE' may not come from '$HEAD'. Allowed: dev → uat → release (or hotfix/* → release). See docs/ENVIRONMENTS.md."
+            exit 1
+          fi
+          echo "✓ $HEAD → $BASE is an allowed promotion path"
+
+  checks:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      WRANGLER_HIDE_BANNER: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install (exact lockfile, no install scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Formatting
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check (incl. generated Worker types are up to date)
+        run: npm run typecheck
+
+      - name: Unit + integration tests (Workers runtime)
+        run: npm test
+
+      - name: Build (wrangler dry-run for every environment)
+        run: |
+          for env in dev uat release; do
+            npx wrangler deploy --dry-run --outdir "dist/$env" --env "$env"
+          done
+
+      - name: Dependency audit (production deps, high+)
+        run: npm audit --omit=dev --audit-level=high

@@ -1,0 +1,79 @@
+# AI Review — three independent Claude reviewer agents run in parallel on every
+# pull request into dev (and hotfixes). Each one has its own checklist in .github/review-agents/.
+# They only comment; humans decide. Skipped automatically if the
+# ANTHROPIC_API_KEY repo secret is not set, and for PRs from forks (GitHub
+# withholds secrets from fork PRs).
+name: AI Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: ${{ matrix.agent }} reviewer
+    # Skip drafts and promotion PRs (dev → uat, uat → release): that code was
+    # already reviewed when it entered dev.
+    if: >-
+      github.event.pull_request.draft == false &&
+      !(github.head_ref == 'dev' && github.base_ref == 'uat') &&
+      !(github.head_ref == 'uat' && github.base_ref == 'release')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: [security, quality, architecture]
+    steps:
+      - name: Check for API key
+        id: key
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::ANTHROPIC_API_KEY is not set — skipping the ${{ matrix.agent }} reviewer."
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.present == 'true'
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Run ${{ matrix.agent }} reviewer
+        if: steps.key.outputs.present == 'true'
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: |
+            You are the **${{ matrix.agent }} reviewer agent** for ${{ github.repository }}, pull request #${{ github.event.pull_request.number }}.
+
+            1. Read your checklist in `.github/review-agents/${{ matrix.agent }}.md` and the project rules in `CLAUDE.md`.
+            2. Read the change with `gh pr diff ${{ github.event.pull_request.number }}` and open any files you need for context.
+            3. For each concrete, actionable problem in your area, leave an inline comment on the exact line with
+               `mcp__github_inline_comment__create_inline_comment`. Give the severity (critical / high / medium / low),
+               why it matters, and a suggested fix. Do not comment on areas owned by the other reviewers.
+            4. Finish with exactly ONE summary comment:
+               `gh pr comment ${{ github.event.pull_request.number }} --body "<markdown>"`
+               It must start with `### 🤖 ${{ matrix.agent }} review` and end with a line
+               `Verdict: APPROVE` or `Verdict: CHANGES REQUESTED`.
+
+            You are a reviewer only: never edit files, push commits, approve or merge.
+          claude_args: >-
+            --max-turns 30
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Grep,Glob"
