@@ -45,19 +45,19 @@ Requirements: Node.js 22 (`nvm use`), npm. Clone `profile-backend` **next to** t
 
 ```bash
 npm ci
-# Terminal 1 — both Workers locally (frontend + backend with local D1):
+# Terminal 1 — build the site, then run both Workers locally (frontend + backend with local D1):
 (cd ../profile-backend && npm ci && npm run db:migrate:local)
-npm run dev:worker            # http://localhost:8787
+npm run dev:worker            # http://localhost:8787 (re-run after changing src/ or public/)
 # Terminal 2 (optional) — Vite with hot reload, proxying /api to :8787:
 npm run dev                   # http://localhost:5173
 ```
 
-| Script                 | Does                                                                   |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `npm run check`        | Everything CI runs: format check, lint, typecheck, tests, build        |
-| `npm test`             | Unit tests (Worker proxy + browser rendering)                          |
-| `npm run build:assets` | Vite production build into `dist/client`                               |
-| `npm run types`        | Regenerate `worker-configuration.d.ts` after changing `wrangler.jsonc` |
+| Script                 | Does                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `npm run check`        | Everything CI runs: format check, lint, typecheck, tests, build                    |
+| `npm test`             | Unit tests (Worker proxy + browser rendering)                                      |
+| `npm run build:assets` | Vite production build into `dist/client` (required before `wrangler dev` / deploy) |
+| `npm run types`        | Regenerate `worker-configuration.d.ts` after changing `wrangler.jsonc`             |
 
 ## Changing security headers
 
@@ -65,7 +65,7 @@ Static files: `public/_headers`. Worker (API) responses: `worker/security-header
 
 ## Deployment
 
-A push to `dev`, `uat` or `release` (i.e. a merged PR) runs [`deploy.yml`](.github/workflows/deploy.yml): quality gate → `wrangler deploy --env <branch>` (builds assets first) → smoke test. Release deploys need manual approval. **Deploy the backend of an environment before its frontend** the first time. Rollback: [docs/RUNBOOK.md](docs/RUNBOOK.md).
+A push to `dev`, `uat` or `release` (i.e. a merged PR) runs [`deploy.yml`](.github/workflows/deploy.yml): quality gate → build assets in a job with no secrets → `wrangler deploy --env <branch>` → smoke test (automatic Worker rollback if it fails). Release deploys need manual approval. **Deploy the backend of an environment before its frontend** the first time. Rollback: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## More
 
