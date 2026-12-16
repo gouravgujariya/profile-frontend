@@ -17,7 +17,7 @@ git commit -m "feat: add contact links"     # Conventional Commits
 git push -u origin HEAD                      # then open a PR into dev
 ```
 
-Merge into `dev` with **Squash and merge**. Promotion PRs (`dev → uat`, `uat → release`) use **Create a merge commit**.
+Merge feature PRs into `dev` with **Squash and merge**. Promotion PRs (`dev → uat`, `uat → release`) and back-merges (`release → uat`, `uat → dev`) use **Create a merge commit**.
 
 ### Commit messages — [Conventional Commits](https://www.conventionalcommits.org)
 
@@ -25,19 +25,19 @@ Merge into `dev` with **Squash and merge**. Promotion PRs (`dev → uat`, `uat �
 
 ## What runs on your PR
 
-| Check                 | What it does                                                                                              | Blocks merge                                      |
-| --------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| **Promotion guard**   | Only allows feature → dev → uat → release (or hotfix/* → release)                                         | Yes                                               |
-| **CI**                | Prettier, ESLint (strict, type-aware), TypeScript, tests, wrangler build for all envs, `npm audit`        | Yes                                               |
-| **CodeQL**            | Security static analysis of code and workflows                                                            | Yes                                               |
-| **Dependency Review** | Blocks vulnerable / disallowed-licence dependencies                                                       | Yes                                               |
-| **AI Review**         | Security, code-quality and architecture reviewer agents comment on the diff (PRs into `dev` and hotfixes) | No (advisory) — address or reply to every comment |
+| Check                 | What it does                                                                                                                        | Blocks merge                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **Promotion guard**   | Only allows feature → dev → uat → release (or hotfix/* → release), from branches of this repo                                       | Yes                                               |
+| **CI**                | Prettier, ESLint (strict, type-aware), TypeScript, tests, wrangler build for all envs, `npm audit`                                  | Yes                                               |
+| **CodeQL**            | Security static analysis of code and workflows (the scan must complete; review any alerts it raises under Security → Code scanning) | Yes                                               |
+| **Dependency Review** | Blocks vulnerable / disallowed-licence dependencies                                                                                 | Yes                                               |
+| **AI Review**         | Security, code-quality and architecture reviewer agents comment on the diff (PRs into `dev` and hotfixes)                           | No (advisory) — address or reply to every comment |
 
 ## Definition of done
 
 - Tests cover the change; `npm run check` passes.
 - Docs updated if behaviour, configuration or scripts changed.
-- No secrets in code. Local secrets go in `.dev.vars` (git-ignored); deployed secrets via `wrangler secret put --env <env>`.
+- No secrets in code. Local secrets go in `.dev.vars` (git-ignored); deployed Worker secrets follow _Add or change a Worker secret_ in [docs/RUNBOOK.md](docs/RUNBOOK.md).
 - Database changes are a **new** migration file and backward compatible.
 - After merge, check the change on the dev site.
 
