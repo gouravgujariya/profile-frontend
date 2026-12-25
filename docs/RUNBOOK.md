@@ -6,11 +6,13 @@ Operational procedures. Commands assume you are in a clone of the repo and logge
 
 Deploys are automatic when an environment branch changes (see [ENVIRONMENTS.md](ENVIRONMENTS.md)). To re-run one: **Actions → Deploy → Run workflow** and pick the branch (`dev`, `uat` or `release`).
 
-Never run `wrangler deploy` by hand against uat or release. The top-level config deliberately cannot be deployed (placeholder IDs), so a forgotten `--env` fails safely.
+Never run `wrangler deploy` by hand against uat or release, and always pass `--env`. The top-level config is the _local_ environment: in the backend its placeholder D1 id makes a deploy fail; in the frontend it has no public URL (`workers_dev: false`).
 
 ## Roll back
 
-Fastest — revert to the previous Worker version (code only, database untouched):
+**Automatic:** if the post-deploy smoke test fails, the Deploy workflow rolls the Worker back to the previous version by itself (code only — the database is untouched).
+
+**Manual** — revert to the previous Worker version (code only, database untouched):
 
 ```bash
 npx wrangler deployments list --env <dev|uat|release>
@@ -18,7 +20,10 @@ npx wrangler rollback --env <dev|uat|release>            # previous version
 npx wrangler rollback <version-id> --env <env> -m "reason"
 ```
 
-Then fix forward: revert the bad PR so the environment branch matches what is running.
+Then fix forward so the branches match what is running. **Do not use GitHub's Revert button on `uat`/`release`** (its `revert-*` branch is rejected by the Promotion guard, and reverting a promotion merge makes the next promotion skip those changes). Instead:
+
+- Normal case: revert the bad PR **in `dev`** (`git revert <sha>` on a `fix/…` branch → PR into dev), then promote as usual.
+- Urgent case: `git checkout -b hotfix/revert-<name> origin/release`, `git revert -m 1 <merge-sha>`, PR into `release`, then back-merge (see Hotfix). Later, "revert the revert" in dev when the change is fixed.
 
 ## Database
 
@@ -30,7 +35,7 @@ Then fix forward: revert the bad PR so the environment branch matches what is ru
 | Query (read-only check)             | `npx wrangler d1 execute DB --remote --env <env> --command "SELECT count(*) FROM profile_link"`                                        |
 | Point-in-time restore (Time Travel) | `npx wrangler d1 time-travel info profile-db-<env>` then `npx wrangler d1 time-travel restore profile-db-<env> --timestamp <ISO-8601>` |
 
-Rules: migrations are append-only, applied automatically before each backend deploy, and must not break the code that is currently live.
+Rules: migrations are append-only, applied automatically before each backend deploy, and must not break the code that is currently live. Every backend deploy logs a D1 Time Travel restore point (step _Record D1 restore point_) just before migrations run — use that timestamp/bookmark if you need to restore.
 
 ## Hotfix to release
 
@@ -40,14 +45,14 @@ If `dev` contains work that must not ship yet:
 
 1. `git checkout -b hotfix/<name> origin/release`, fix, open a PR **into `release`** (the Promotion guard allows `hotfix/*`).
 2. Merge, approve the deploy, verify.
-3. Back-merge: open PRs `release → uat` and then `uat → dev` (merge commits) so the fix is not lost.
+3. Back-merge: open PRs `release → uat` and then `uat → dev`, both with **Create a merge commit** (never squash a back-merge, or the fix reappears as a phantom diff in the next promotion).
 
 If production is down and you cannot wait: roll back first (above), then follow the flow.
 
 ## Rotate the Cloudflare API token
 
-1. Cloudflare dashboard → Manage account → Account API tokens → create a new token with the same permissions (Workers Scripts Edit, D1 Edit) for the one environment.
-2. GitHub → `profile-frontend` and `profile-backend` → Settings → Environments → `<env>` → update `CLOUDFLARE_API_TOKEN`.
+1. Cloudflare dashboard → Manage account → Account API tokens → create a new token for that one environment (see _Least-privilege tokens_ in [ENVIRONMENTS.md](ENVIRONMENTS.md)).
+2. GitHub → `profile-frontend` and `profile-backend` → Settings → Environments → `deploy-<env>` → **Environment secrets** → update `DEPLOY_<ENV>` (e.g. `DEPLOY_UAT`).
 3. Re-run the Deploy workflow to confirm, then delete the old token.
 
 ## Incident checklist
@@ -56,3 +61,32 @@ If production is down and you cannot wait: roll back first (above), then follow 
 2. Cloudflare dashboard → Workers → `profile-web-<env>` / `profile-api-<env>` → **Logs** (search by `requestId`) and **Traces**.
 3. Roll back if a deploy caused it.
 4. Write a short post-mortem in the repo's issues: what happened, impact, fix, prevention.
+
+## First-time setup of a new environment
+
+1. Cloudflare: create the D1 database (`npx wrangler d1 create profile-db-<env>`) and put its id in the backend `wrangler.jsonc` under `env.<env>`.
+2. Cloudflare: create the environment's API token(s) (see _Least-privilege tokens_ in [ENVIRONMENTS.md](ENVIRONMENTS.md)).
+3. GitHub, both repos: create Environment `deploy-<env>` → deployment branches = `<env>` only → secret `DEPLOY_<ENV>` → variable `SITE_URL`. For production also add a required reviewer and turn off admin bypass.
+4. GitHub, both repos: add `<env>` to the branch rulesets.
+5. Deploy the **backend first** (its Worker must exist before the frontend's service binding can point at it), then the frontend.
+
+## Add or change a Worker secret (runtime secret, e.g. an API key the Worker calls)
+
+`npx wrangler secret put NAME --env <env>` — this creates a new Worker version immediately, so do it for `dev` first, test, then `uat`, then `release`. Never put secrets in `vars`. Locally, put them in `.dev.vars` (git-ignored).
+
+## Dependabot PRs that bump `wrangler`
+
+A new wrangler ships a new runtime, so the `typecheck` step (`wrangler types --check`) fails until the generated types are refreshed:
+
+```bash
+git fetch origin && git checkout <dependabot-branch>
+npm ci && npm run types && git commit -am "chore: regenerate worker types" && git push
+```
+
+## Rotate the Anthropic API key (AI reviewers)
+
+Create a new key in the Claude Console → update the `ANTHROPIC_API_KEY` repository secret in both repos → delete the old key in the Console.
+
+## Pause deployments
+
+Settings → Environments → `deploy-<env>` → add a required reviewer (or for release, simply don't approve). To stop everything: Actions → Deploy → ⋯ → Disable workflow.
