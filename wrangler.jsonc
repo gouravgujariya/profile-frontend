@@ -4,7 +4,8 @@
   // ---------------------------------------------------------------------------
   // profile-web — frontend Worker
   //
-  //  * Static site (built by Vite into dist/client) served by Workers Static Assets.
+  //  * Static site (built by Vite into dist/client — run `npm run build:assets`
+  //    first; CI builds it in a job without secrets) served by Workers Static Assets.
   //    Security headers for static files are in public/_headers.
   //  * /api/* runs the Worker first (worker/index.ts), which rate-limits and
   //    forwards the request to the backend through the private service binding
@@ -17,10 +18,12 @@
   // ---------------------------------------------------------------------------
   "name": "profile-web-local",
   "main": "worker/index.ts",
-  "compatibility_date": "2026-12-16",
+  "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
-  "build": { "command": "npm run build:assets" },
+  // Local env only: never public even if deployed by mistake without --env.
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",

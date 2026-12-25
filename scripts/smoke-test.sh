@@ -1,30 +1,42 @@
 #!/usr/bin/env bash
-# Post-deploy smoke test. Usage: scripts/smoke-test.sh https://profile-web-dev.example.workers.dev
-# Checks the site is up, security headers are present and the API (through the
-# frontend's service binding to the backend) is healthy.
+# Post-deploy smoke test. Usage: scripts/smoke-test.sh https://profile-web-dev.<subdomain>.workers.dev
+# Checks that:
+#   1. the API (frontend Worker -> service binding -> backend -> D1) is healthy,
+#   2. the profile endpoint returns data (schema + seed are in place),
+#   3. the backend has NO public URL,
+#   4. the home page is served with the expected security headers.
 set -euo pipefail
 
 SITE_URL="${1:?usage: smoke-test.sh <site-url>}"
 SITE_URL="${SITE_URL%/}"
 ATTEMPTS=6
+IS_BACKEND=false
+[[ "${GITHUB_REPOSITORY:-}" == *-backend ]] && IS_BACKEND=true
 
-fetch_status() { curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$1" || echo 000; }
+# Prints "<http_code> <body>" for a URL.
+fetch() { curl -sS --max-time 10 -w ' %{http_code}' "$1" 2>/dev/null || echo " 000"; }
 
 echo "Smoke testing ${SITE_URL}"
 
 # 1. Health endpoint (retry: new deployments take a few seconds to propagate).
+bootstrap=false
 for i in $(seq 1 "$ATTEMPTS"); do
-  body="$(curl -sS --max-time 10 "${SITE_URL}/api/health" || true)"
-  if grep -q '"status":"ok"' <<<"$body"; then
+  out="$(fetch "${SITE_URL}/api/health")"
+  code="${out##* }"
+  body="${out% *}"
+  if [ "$code" = "200" ] && grep -q '"status":"ok"' <<<"$body"; then
     echo "✓ /api/health: $body"
     break
   fi
   if [ "$i" -eq "$ATTEMPTS" ]; then
-    code="$(fetch_status "${SITE_URL}/api/health")"
-    if [ "$code" = "404" ] && [[ "${GITHUB_REPOSITORY:-}" == *-backend ]]; then
-      # Backend deployed before its frontend exists (first-ever deploy).
-      echo "::warning::Frontend at ${SITE_URL} not deployed yet — skipping smoke test for the backend."
-      exit 0
+    # Bootstrap case only: the very first backend deploy happens before its
+    # frontend Worker exists, so workers.dev answers with its own non-JSON 404.
+    # A JSON error from our own Workers is always a real failure.
+    root_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${SITE_URL}/" 2>/dev/null || echo 000)"
+    if [ "$IS_BACKEND" = true ] && [ "$code" = "404" ] && [ "$root_code" = "404" ] && ! grep -q '"error"' <<<"$body"; then
+      echo "::warning::Frontend at ${SITE_URL} is not deployed yet — skipping end-to-end checks for this first backend deploy."
+      bootstrap=true
+      break
     fi
     echo "::error::/api/health did not report ok after ${ATTEMPTS} attempts (HTTP ${code}): ${body}"
     exit 1
@@ -32,14 +44,43 @@ for i in $(seq 1 "$ATTEMPTS"); do
   sleep 5
 done
 
-# 2. Home page + security headers (frontend).
-headers="$(curl -sS -D - -o /dev/null --max-time 10 "${SITE_URL}/")"
-for h in "content-security-policy" "strict-transport-security" "x-content-type-options" "x-frame-options" "referrer-policy"; do
-  if ! grep -qi "^${h}:" <<<"$headers"; then
-    echo "::error::Missing security header on /: ${h}"
+# 2. Profile endpoint (proves migrations ran and data is readable).
+if [ "$bootstrap" = false ]; then
+  out="$(fetch "${SITE_URL}/api/profile")"
+  code="${out##* }"
+  if [ "$code" != "200" ] || ! grep -q '"fullName"' <<<"${out% *}"; then
+    echo "::error::/api/profile returned HTTP ${code}"
     exit 1
   fi
-done
-echo "✓ / returns security headers"
+  echo "✓ /api/profile returns the profile"
+fi
+
+# 3. The backend must never be publicly reachable.
+API_URL="${SITE_URL/profile-web-/profile-api-}"
+if [ "$API_URL" != "$SITE_URL" ]; then
+  api_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${API_URL}/api/health" 2>/dev/null || echo 000)"
+  if [ "$api_code" = "200" ]; then
+    echo "::error::Backend is publicly reachable at ${API_URL} — it must only be reachable via the service binding."
+    exit 1
+  fi
+  echo "✓ backend is not publicly reachable (${API_URL} → HTTP ${api_code})"
+fi
+
+# 4. Home page + security headers (frontend).
+if [ "$bootstrap" = false ]; then
+  headers="$(curl -sS -D - -o /dev/null --max-time 10 "${SITE_URL}/")"
+  status_line="$(head -n 1 <<<"$headers")"
+  if ! grep -q ' 200' <<<"$status_line"; then
+    echo "::error::Home page did not return 200: ${status_line}"
+    exit 1
+  fi
+  for h in "content-security-policy" "strict-transport-security" "x-content-type-options" "x-frame-options" "referrer-policy"; do
+    if ! grep -qi "^${h}:" <<<"$headers"; then
+      echo "::error::Missing security header on /: ${h}"
+      exit 1
+    fi
+  done
+  echo "✓ / returns 200 with security headers"
+fi
 
 echo "Smoke test passed."
