@@ -66,14 +66,21 @@ if [ "$API_URL" != "$SITE_URL" ]; then
   echo "✓ backend is not publicly reachable (${API_URL} → HTTP ${api_code})"
 fi
 
-# 4. Home page + security headers (frontend).
+# 4. Home page + security headers (frontend). Retried: on a brand-new Worker
+#    the static assets can take a few seconds longer to propagate than the code.
 if [ "$bootstrap" = false ]; then
-  headers="$(curl -sS -D - -o /dev/null --max-time 10 "${SITE_URL}/")"
-  status_line="$(head -n 1 <<<"$headers")"
-  if ! grep -q ' 200' <<<"$status_line"; then
-    echo "::error::Home page did not return 200: ${status_line}"
-    exit 1
-  fi
+  for i in $(seq 1 "$ATTEMPTS"); do
+    headers="$(curl -sS -D - -o /dev/null --max-time 10 "${SITE_URL}/" 2>/dev/null || true)"
+    status_line="$(head -n 1 <<<"$headers")"
+    if grep -q ' 200' <<<"$status_line"; then
+      break
+    fi
+    if [ "$i" -eq "$ATTEMPTS" ]; then
+      echo "::error::Home page did not return 200 after ${ATTEMPTS} attempts: ${status_line}"
+      exit 1
+    fi
+    sleep 5
+  done
   for h in "content-security-policy" "strict-transport-security" "x-content-type-options" "x-frame-options" "referrer-policy"; do
     if ! grep -qi "^${h}:" <<<"$headers"; then
       echo "::error::Missing security header on /: ${h}"
