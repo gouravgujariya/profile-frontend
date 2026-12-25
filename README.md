@@ -1,5 +1,7 @@
 # profile-frontend
 
+[![CI](https://github.com/gouravgujariya/profile-frontend/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/gouravgujariya/profile-frontend/actions/workflows/ci.yml) [![Deploy](https://github.com/gouravgujariya/profile-frontend/actions/workflows/deploy.yml/badge.svg?branch=release)](https://github.com/gouravgujariya/profile-frontend/actions/workflows/deploy.yml) [![CodeQL](https://github.com/gouravgujariya/profile-frontend/actions/workflows/codeql.yml/badge.svg?branch=dev)](https://github.com/gouravgujariya/profile-frontend/actions/workflows/codeql.yml)
+
 The profile website — a Cloudflare Worker that serves a Vite-built static site and proxies `/api/*` to the private backend.
 
 > **Branches are environments.** `dev` (default) → `uat` → `release`. Work lands in `dev` through pull requests and is promoted forward with PRs `dev → uat → release` — see [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md).
