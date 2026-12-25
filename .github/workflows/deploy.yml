@@ -130,4 +130,5 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets[env.TOKEN_SECRET] }}
         run: |
           echo "::error::Smoke test failed — rolling the Worker back to the previous version. Database changes are NOT rolled back (see docs/RUNBOOK.md)."
-          npx wrangler rollback --env "$DEPLOY_ENV" --yes --message "auto-rollback: smoke test failed for ${GITHUB_SHA::7}"
+          npx wrangler rollback --env "$DEPLOY_ENV" --yes --message "auto-rollback: smoke test failed for ${GITHUB_SHA::7}" \
+            || echo "::warning::No earlier Worker version to roll back to (first deploy of this environment?). Roll back manually if needed — see docs/RUNBOOK.md."
