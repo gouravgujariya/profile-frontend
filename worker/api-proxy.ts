@@ -17,8 +17,22 @@ const RETURNED_HEADERS = [
 ] as const;
 
 /**
+ * Rate-limit key for a client IP. IPv6 clients usually control a whole /64,
+ * so they are limited per /64 prefix; IPv4 clients per address.
+ */
+export function rateLimitKey(ip: string | null): string {
+  if (!ip) return "ip:unknown";
+  if (!ip.includes(":")) return `ip4:${ip}`;
+  const [head = ""] = ip.split("::");
+  const groups = head.split(":").filter(Boolean);
+  // Pad the leading groups that precede "::" so the /64 is always 4 groups.
+  const prefix = [...groups, "0", "0", "0", "0"].slice(0, 4).join(":").toLowerCase();
+  return `ip6:${prefix}::/64`;
+}
+
+/**
  * Forwards an /api/* request to the backend Worker through the private
- * service binding, after method checks and per-IP rate limiting.
+ * service binding, after method checks and per-client rate limiting.
  */
 export async function handleApiRequest(request: Request, env: Env): Promise<Response> {
   const requestId = crypto.randomUUID();
@@ -30,11 +44,20 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
     });
   }
 
-  const clientIp = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  const { success } = await env.API_RATE_LIMITER.limit({ key: clientIp });
-  if (!success) {
-    log("warn", "rate_limited", { requestId, path: url.pathname });
-    return jsonError(429, "rate_limited", "Too many requests", requestId, { "Retry-After": "60" });
+  // Fail open: if the rate limiter itself errors, serve the request rather
+  // than take the site down, and log it so it can be investigated.
+  try {
+    const { success } = await env.API_RATE_LIMITER.limit({
+      key: rateLimitKey(request.headers.get("CF-Connecting-IP")),
+    });
+    if (!success) {
+      log("warn", "rate_limited", { requestId, path: url.pathname });
+      return jsonError(429, "rate_limited", "Too many requests", requestId, {
+        "Retry-After": "60",
+      });
+    }
+  } catch (error) {
+    log("error", "rate_limiter_failed", { requestId, error: errorMessage(error) });
   }
 
   const headers = new Headers({ "X-Request-Id": requestId });
@@ -49,28 +72,34 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
     headers,
   });
 
+  let backendResponse: Response;
   try {
-    const backendResponse = await env.API.fetch(backendRequest);
-    const responseHeaders = new Headers();
-    for (const name of RETURNED_HEADERS) {
-      const value = backendResponse.headers.get(name);
-      if (value) responseHeaders.set(name, value);
-    }
-    responseHeaders.set("X-Request-Id", requestId);
-    return withSecurityHeaders(
-      new Response(backendResponse.body, {
-        status: backendResponse.status,
-        headers: responseHeaders,
-      }),
-    );
+    backendResponse = await env.API.fetch(backendRequest);
   } catch (error) {
     log("error", "backend_unreachable", {
       requestId,
       path: url.pathname,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
     return jsonError(502, "bad_gateway", "Service temporarily unavailable", requestId);
   }
+
+  const responseHeaders = new Headers();
+  for (const name of RETURNED_HEADERS) {
+    const value = backendResponse.headers.get(name);
+    if (value) responseHeaders.set(name, value);
+  }
+  responseHeaders.set("X-Request-Id", requestId);
+  return withSecurityHeaders(
+    new Response(backendResponse.body, {
+      status: backendResponse.status,
+      headers: responseHeaders,
+    }),
+  );
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function jsonError(

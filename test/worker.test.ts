@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
+import { rateLimitKey } from "../worker/api-proxy";
 import worker from "../worker/index";
 
 /** Builds a fake Env with controllable bindings. */
-function makeEnv(options: { allow?: boolean; backend?: (req: Request) => Promise<Response> } = {}) {
+function makeEnv(
+  options: {
+    allow?: boolean;
+    limiterThrows?: boolean;
+    backend?: (req: Request) => Promise<Response>;
+  } = {},
+) {
   const backend = vi.fn(
     options.backend ??
       (() =>
@@ -13,7 +20,11 @@ function makeEnv(options: { allow?: boolean; backend?: (req: Request) => Promise
           ),
         )),
   );
-  const limit = vi.fn(() => Promise.resolve({ success: options.allow ?? true }));
+  const limit = vi.fn<(options: { key: string }) => Promise<{ success: boolean }>>(() =>
+    options.limiterThrows
+      ? Promise.reject(new Error("limiter down"))
+      : Promise.resolve({ success: options.allow ?? true }),
+  );
   const assets = vi.fn(() => Promise.resolve(new Response("asset")));
   const env = {
     APP_ENV: "local",
@@ -97,8 +108,36 @@ describe("API proxy", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const res = await call(env, "/api/profile");
     expect(res.status).toBe(502);
-    const text = await res.text();
-    expect(text).not.toContain("internal detail");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
+    const body = await res.json<{ error: { code: string } }>();
+    expect(body.error.code).toBe("bad_gateway");
+    expect(JSON.stringify(body)).not.toContain("internal detail");
+  });
+
+  it("still serves the request when the rate limiter itself fails (fail open)", async () => {
+    const { env, backend } = makeEnv({ limiterThrows: true });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await call(env, "/api/profile");
+    expect(res.status).toBe(200);
+    expect(backend).toHaveBeenCalledOnce();
+    expect(errors.mock.calls[0]?.[0]).toContain("rate_limiter_failed");
+  });
+
+  it("passes HEAD through to the backend", async () => {
+    const { env, backend } = makeEnv({
+      backend: () => Promise.resolve(new Response(null, { status: 200 })),
+    });
+    const res = await call(env, "/api/profile", { method: "HEAD" });
+    expect(res.status).toBe(200);
+    expect(backend.mock.calls[0]?.[0].method).toBe("HEAD");
+  });
+
+  it("rate-limits by client address", async () => {
+    const { env, limit } = makeEnv();
+    await call(env, "/api/profile", { headers: { "CF-Connecting-IP": "203.0.113.9" } });
+    expect(limit.mock.calls[0]?.[0]).toEqual({ key: "ip4:203.0.113.9" });
   });
 
   it("serves non-API paths from static assets", async () => {
@@ -107,5 +146,23 @@ describe("API proxy", () => {
     expect(await res.text()).toBe("asset");
     expect(assets).toHaveBeenCalledOnce();
     expect(backend).not.toHaveBeenCalled();
+  });
+});
+
+describe("rateLimitKey", () => {
+  it.each([
+    [null, "ip:unknown"],
+    ["203.0.113.9", "ip4:203.0.113.9"],
+    ["2001:db8:abcd:12:1:2:3:4", "ip6:2001:db8:abcd:12::/64"],
+    ["2001:DB8:abcd:12::5", "ip6:2001:db8:abcd:12::/64"],
+    ["2001:db8::1", "ip6:2001:db8:0:0::/64"],
+  ])("%s -> %s", (ip, expected) => {
+    expect(rateLimitKey(ip)).toBe(expected);
+  });
+
+  it("puts every address of one IPv6 /64 in the same bucket", () => {
+    expect(rateLimitKey("2001:db8:1:2:aaaa::1")).toBe(
+      rateLimitKey("2001:db8:1:2:ffff:ffff:ffff:ffff"),
+    );
   });
 });

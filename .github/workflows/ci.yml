@@ -1,4 +1,5 @@
 # CI — quality gate for every pull request (and reused by deploy.yml).
+# The promotion guard lives in promotion-guard.yml.
 # Branches dev / uat / release are the three environments.
 name: CI
 
@@ -6,7 +7,6 @@ on:
   pull_request:
     branches: [dev, uat, release]
   workflow_call:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,32 +16,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  promotion-guard:
-    name: Promotion guard
-    # Enforces the promotion path: feature → dev → uat → release.
-    # hotfix/* may target release (and must then be merged back down).
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Check source and target branches
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.base_ref }}
-          HEAD: ${{ github.head_ref }}
-        run: |
-          if [ "$EVENT" != "pull_request" ]; then echo "Not a pull request — nothing to check."; exit 0; fi
-          ok=false
-          case "$BASE" in
-            dev)     ok=true ;;                                                # feature/*, fix/*, back-merges
-            uat)     [[ "$HEAD" == "dev" || "$HEAD" == "release" || "$HEAD" == hotfix/* ]] && ok=true ;;
-            release) [[ "$HEAD" == "uat" || "$HEAD" == hotfix/* ]] && ok=true ;;
-          esac
-          if [ "$ok" != true ]; then
-            echo "::error::Pull requests into '$BASE' may not come from '$HEAD'. Allowed: dev → uat → release (or hotfix/* → release). See docs/ENVIRONMENTS.md."
-            exit 1
-          fi
-          echo "✓ $HEAD → $BASE is an allowed promotion path"
-
   checks:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
@@ -73,6 +47,9 @@ jobs:
 
       - name: Unit + integration tests (Workers runtime)
         run: npm test
+
+      - name: Build static assets (frontend only)
+        run: npm run build:assets --if-present
 
       - name: Build (wrangler dry-run for every environment)
         run: |

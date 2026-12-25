@@ -1,5 +1,5 @@
 # Dependency Review — blocks pull requests that add dependencies with known
-# high/critical vulnerabilities or incompatible licences.
+# high/critical vulnerabilities or licences outside the allow-list.
 name: Dependency Review
 
 on:
@@ -23,5 +23,5 @@ jobs:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
-          deny-licenses: GPL-3.0, AGPL-3.0
+          allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, CC0-1.0, CC-BY-4.0, BlueOak-1.0.0, Unlicense, Python-2.0, MPL-2.0
           comment-summary-in-pr: on-failure

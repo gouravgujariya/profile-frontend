@@ -1,0 +1,45 @@
+# Promotion guard — enforces the promotion path: feature → dev → uat → release.
+# hotfix/* may target release, and release may be back-merged into uat.
+#
+# Kept in its own tiny workflow so it re-runs when a PR's base branch is
+# changed ("edited") without re-running the whole CI. It checks out no code.
+# Note: like every pull_request workflow it runs the PR's own copy of this
+# file; the hard gate for production remains the deploy-release approval.
+name: Promotion guard
+
+on:
+  pull_request:
+    branches: [dev, uat, release]
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  promotion-guard:
+    name: Promotion guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check source and target branches
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+        run: |
+          # Promotions must come from branches of THIS repo (a fork branch named "uat" is not uat).
+          if [ "$BASE" != "dev" ] && [ "$HEAD_REPO" != "$THIS_REPO" ]; then
+            echo "::error::Pull requests into '$BASE' must come from a branch of $THIS_REPO, not from $HEAD_REPO."
+            exit 1
+          fi
+          ok=false
+          case "$BASE" in
+            dev)     ok=true ;;                                                # feature/*, fix/*, back-merges
+            uat)     [[ "$HEAD" == "dev" || "$HEAD" == "release" || "$HEAD" == hotfix/* ]] && ok=true ;;
+            release) [[ "$HEAD" == "uat" || "$HEAD" == hotfix/* ]] && ok=true ;;
+          esac
+          if [ "$ok" != true ]; then
+            echo "::error::Pull requests into '$BASE' may not come from '$HEAD'. Allowed: dev → uat → release (or hotfix/* → release). See docs/ENVIRONMENTS.md."
+            exit 1
+          fi
+          echo "✓ $HEAD → $BASE is an allowed promotion path"
