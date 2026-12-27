@@ -12,18 +12,18 @@ flowchart LR
 
 ## Components
 
-| Component | Repo               | Runtime                             | Responsibility                                                                            |
-| --------- | ------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------- |
-| Frontend  | `profile-frontend` | Worker + Static Assets (Vite build) | Serves the website, security headers, rate-limits `/api/*` and forwards it to the backend |
-| Backend   | `profile-backend`  | Worker (Hono)                       | JSON API, validation, all database access                                                 |
-| Database  | —                  | D1 (SQLite)                         | `profile`, `profile_link` tables; schema in backend `migrations/`                         |
+| Component | Repo               | Runtime                             | Responsibility                                                                                  |
+| --------- | ------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Frontend  | `profile-frontend` | Worker + Static Assets (Vite build) | Serves the website, security headers, rate-limits `/api/*` and forwards it to the backend       |
+| Backend   | `profile-backend`  | Worker (Hono)                       | JSON API, validation, all database access                                                       |
+| Database  | —                  | D1 (SQLite)                         | `profile`, `profile_link`, `campaign`, `campaign_usage` tables; schema in backend `migrations/` |
 
 ## Request flow
 
 1. The browser loads `https://profile-web-<env>.gouravgujariya.workers.dev/`. Static Assets serve the HTML/JS/CSS with the headers from `public/_headers` — the Worker code does not run for static files.
 2. The page calls `/api/profile` on the **same origin** (no CORS needed).
 3. `assets.run_worker_first: ["/api/*"]` sends that request to the frontend Worker, which:
-   - allows only `GET`/`HEAD`,
+   - allows only `GET`/`HEAD`, plus same-origin JSON `POST` on `/api/campaigns`,
    - rate-limits per client IP (Workers Rate Limiting binding),
    - strips cookies/authorization and forwards an allow-list of headers plus a fresh `X-Request-Id`,
    - calls the backend through the `API` **service binding**.

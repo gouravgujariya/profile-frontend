@@ -15,15 +15,18 @@ The profile website — a Cloudflare Worker that serves a Vite-built static site
 ## How it works
 
 - **Static site** (`index.html`, `src/`, `public/`) is built by Vite into `dist/client` and served by Workers Static Assets with the security headers in `public/_headers`.
-- **`/api/*`** runs `worker/index.ts` first (`run_worker_first`). The Worker allows only `GET`/`HEAD`, rate-limits per IP, strips cookies/auth, and forwards to the backend via the **`API` service binding**. The backend is never exposed publicly.
+- **`/api/*`** runs `worker/index.ts` first (`run_worker_first`). The Worker allows only `GET`/`HEAD` (plus same-origin `POST` on `/api/campaigns`, with a stricter limit), rate-limits per IP, strips cookies/auth, and forwards to the backend via the **`API` service binding**. The backend is never exposed publicly.
+- **`/campaign`** (`campaign.html`, `src/campaign/`) turns a company website into a cold email campaign draft. It is not linked from the profile page.
 - The page shows a **DEV / UAT badge** (from `/api/health`) so testers always know which environment they're on.
 
 ## Project structure
 
 ```
-├── index.html                # Vite entry page
+├── index.html                # Profile page (Vite entry)
+├── campaign.html             # Company campaign page, served at /campaign (Vite entry)
 ├── src/                      # Browser code (TypeScript, no framework)
-│   ├── main.ts               # Boots the page
+│   ├── campaign/             # Campaign page: main.ts, api.ts, render.ts, campaign.css
+│   ├── main.ts               # Boots the profile page
 │   ├── api.ts                # Typed, runtime-validated API client
 │   ├── render.ts             # DOM rendering (textContent only — no innerHTML)
 │   └── styles.css

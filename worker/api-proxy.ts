@@ -1,11 +1,18 @@
 import { log } from "./logger";
 import { withSecurityHeaders } from "./security-headers";
 
-/** Methods the public site may use. The backend enforces its own list too. */
-const ALLOWED_METHODS = new Set(["GET", "HEAD"]);
+/**
+ * Methods the public site may use. The backend enforces its own list too.
+ * POST exists only for campaigns, which cost money to create: it must come from
+ * our own page and has a stricter rate limit.
+ */
+const READ_METHODS: readonly string[] = ["GET", "HEAD"];
+const CAMPAIGN_METHODS: readonly string[] = ["GET", "HEAD", "POST"];
+const CAMPAIGN_PATH = /^\/api\/campaigns(?:\/|$)/;
+const MAX_BODY_CHARS = 4096;
 
 /** Only these request headers are forwarded to the backend (no cookies, no auth). */
-const FORWARDED_HEADERS = ["accept", "accept-language", "if-none-match"] as const;
+const FORWARDED_HEADERS = ["accept", "accept-language", "content-type", "if-none-match"] as const;
 
 /** Only these response headers are passed back from the backend to the browser. */
 const RETURNED_HEADERS = [
@@ -38,26 +45,42 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
   const requestId = crypto.randomUUID();
   const url = new URL(request.url);
 
-  if (!ALLOWED_METHODS.has(request.method)) {
+  const methods = CAMPAIGN_PATH.test(url.pathname) ? CAMPAIGN_METHODS : READ_METHODS;
+  if (!methods.includes(request.method)) {
     return jsonError(405, "method_not_allowed", "Method not allowed", requestId, {
-      Allow: "GET, HEAD",
+      Allow: methods.join(", "),
     });
+  }
+  const isPost = request.method === "POST";
+  // Browsers always send Origin with a POST, so another site can't submit for a visitor.
+  if (isPost && request.headers.get("Origin") !== url.origin) {
+    return jsonError(403, "forbidden_origin", "Use the form on this website", requestId);
   }
 
   // Fail open: if the rate limiter itself errors, serve the request rather
   // than take the site down, and log it so it can be investigated.
   try {
-    const { success } = await env.API_RATE_LIMITER.limit({
+    const limiter = isPost ? env.CAMPAIGN_RATE_LIMITER : env.API_RATE_LIMITER;
+    const { success } = await limiter.limit({
       key: rateLimitKey(request.headers.get("CF-Connecting-IP")),
     });
     if (!success) {
       log("warn", "rate_limited", { requestId, path: url.pathname });
-      return jsonError(429, "rate_limited", "Too many requests", requestId, {
+      return jsonError(429, "rate_limited", "Too many requests. Wait a minute.", requestId, {
         "Retry-After": "60",
       });
     }
   } catch (error) {
     log("error", "rate_limiter_failed", { requestId, error: errorMessage(error) });
+  }
+
+  let body: string | null = null;
+  if (isPost) {
+    const tooLarge = Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY_CHARS;
+    body = tooLarge ? null : await request.text();
+    if (body === null || body.length > MAX_BODY_CHARS) {
+      return jsonError(413, "too_large", "The request is too large", requestId);
+    }
   }
 
   const headers = new Headers({ "X-Request-Id": requestId });
@@ -70,6 +93,7 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
   const backendRequest = new Request(`https://profile-api.internal${url.pathname}${url.search}`, {
     method: request.method,
     headers,
+    body,
   });
 
   let backendResponse: Response;
