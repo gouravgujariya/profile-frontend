@@ -6,7 +6,9 @@
 #   3. the backend has NO public URL,
 #   4. the home page is served with the expected security headers,
 #   5. the campaign feature is reachable. Nothing is created and the AI is never
-#      called, so this is free and safe on every environment.
+#      called, so this is free and safe on every environment,
+#   6. the About and Pricing pages are served and sign-ups reach the backend.
+#      The test address is invalid on purpose, so nobody is added to the list.
 set -euo pipefail
 
 SITE_URL="${1:?usage: smoke-test.sh <site-url>}"
@@ -115,6 +117,21 @@ if [ "$IS_BACKEND" = false ]; then
     exit 1
   fi
   echo "✓ /campaign is served and only our own page can create campaigns"
+
+  # 6. About and Pricing.
+  for page in "about:how-it-works" "pricing:waitlist-form"; do
+    out="$(fetch "${SITE_URL}/${page%%:*}")"
+    if [ "${out##* }" != "200" ] || ! grep -q "${page##*:}" <<<"$out"; then
+      echo "::error::/${page%%:*} did not return its page (HTTP ${out##* })"
+      exit 1
+    fi
+  done
+  out="$(curl -sS -w ' %{http_code}' --max-time 10 -X POST -H "Origin: ${SITE_URL}" -H 'Content-Type: application/json' -d '{"email":"not-an-address","plan":"free"}' "${SITE_URL}/api/waitlist" 2>/dev/null || echo ' 000')"
+  if [ "${out##* }" != "400" ] || ! grep -q 'invalid_email' <<<"$out"; then
+    echo "::error::Signing up does not work (was the backend deployed first?): ${out}"
+    exit 1
+  fi
+  echo "✓ /about and /pricing are served and sign-ups reach the backend"
 fi
 
 echo "Smoke test passed."

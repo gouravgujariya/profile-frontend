@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import campaignHtml from "../campaign.html?raw";
 import profileHtml from "../index.html?raw";
+import pricingHtml from "../pricing.html?raw";
 
 type Answer = () => Response | Promise<Response>;
 
@@ -279,6 +280,114 @@ describe("campaign page", () => {
     await vi.waitFor(() => {
       expect(find("#status").textContent).toContain(message);
     });
+  });
+});
+
+describe("pricing page", () => {
+  const JOIN = "POST /api/waitlist";
+  const open = (): Promise<void> => openPage(pricingHtml, () => import("../src/pricing/main"));
+  const dialog = (): HTMLDialogElement => find("#waitlist") as HTMLDialogElement;
+  function signUp(address: string): void {
+    (find("[name=email]") as HTMLInputElement).value = address;
+    find("#waitlist-form").dispatchEvent(new Event("submit", { cancelable: true }));
+  }
+
+  it("has a $0, a $5 and a $25 plan, and shows the environment", async () => {
+    fakeApi({ "GET /api/health": health });
+    await open();
+    const plans = [...document.querySelectorAll<HTMLElement>(".plans li")].map((plan) => [
+      plan.querySelector("h2")?.textContent,
+      plan.querySelector(".price strong")?.textContent,
+      plan.querySelector("button")?.dataset.plan,
+      plan.querySelector("button")?.dataset.name,
+    ]);
+    expect(plans).toEqual([
+      ["Free", "$0", "free", "Free"],
+      ["Starter", "$5", "starter", "Starter"],
+      ["Pro", "$25", "pro", "Pro"],
+    ]);
+    expect(dialog().open).toBe(false);
+    await vi.waitFor(() => {
+      expect(find("#env-badge").textContent).toBe("DEV");
+    });
+  });
+
+  it.each([
+    ["free", "Free"],
+    ["starter", "Starter"],
+    ["pro", "Pro"],
+  ])("says that %s isn't ready and signs people up for it", async (plan, name) => {
+    const calls = fakeApi({ "GET /api/health": health, [JOIN]: () => json({ plan }, 201) });
+    await open();
+    find(`[data-plan=${plan}]`).click();
+    expect(dialog().open).toBe(true);
+    expect(find("#waitlist-title").textContent).toBe(`The ${name} plan isn’t ready yet`);
+    expect(calls).toEqual([]);
+
+    signUp(" asha@acme.com ");
+    await vi.waitFor(() => {
+      expect(find("#waitlist-joined").hidden).toBe(false);
+    });
+    expect(calls).toEqual([JOIN]);
+    expect(find("#waitlist-title").textContent).toBe("You’re on the list");
+    expect(find("#waitlist-message").textContent).toBe(
+      `We’ll email asha@acme.com when the ${name} plan opens.`,
+    );
+    expect(find("#waitlist-form").hidden).toBe(true);
+    find("#waitlist-joined [data-close]").click();
+    expect(dialog().open).toBe(false);
+  });
+
+  it("explains a refused address, and works when it is corrected", async () => {
+    const calls = fakeApi({
+      "GET /api/health": health,
+      [JOIN]: [
+        failure(400, "invalid_email", "Enter an email address like name@company.com."),
+        () => json({ plan: "pro" }, 201),
+      ],
+    });
+    await open();
+    find("[data-plan=pro]").click();
+    signUp("asha@acme");
+    await vi.waitFor(() => {
+      expect(find("#waitlist-problem").textContent).toContain("Enter an email address");
+    });
+    expect(find("#waitlist-problem").hidden).toBe(false);
+    expect((find("#waitlist-form button") as HTMLButtonElement).disabled).toBe(false);
+    signUp("asha@acme.com");
+    await vi.waitFor(() => {
+      expect(find("#waitlist-joined").hidden).toBe(false);
+    });
+    expect(calls).toEqual([JOIN, JOIN]);
+  });
+
+  it("starts fresh when another plan is chosen afterwards", async () => {
+    fakeApi({ "GET /api/health": health, [JOIN]: () => json({ plan: "free" }, 201) });
+    await open();
+    find("[data-plan=free]").click();
+    signUp("asha@acme.com");
+    await vi.waitFor(() => {
+      expect(find("#waitlist-joined").hidden).toBe(false);
+    });
+    find("#waitlist-joined [data-close]").click();
+    find("[data-plan=pro]").click();
+    expect(find("#waitlist-title").textContent).toBe("The Pro plan isn’t ready yet");
+    expect(find("#waitlist-form").hidden).toBe(false);
+    expect(find("#waitlist-joined").hidden).toBe(true);
+  });
+
+  it.each([
+    ["the connection drops", () => Promise.reject(new TypeError("offline")), "No answer"],
+    ["the answer has the wrong shape", () => json({ hello: 1 }), "Something went wrong"],
+  ])("never claims success when %s", async (_name, answer: Answer, message) => {
+    fakeApi({ "GET /api/health": health, [JOIN]: answer });
+    await open();
+    find("[data-plan=starter]").click();
+    signUp("asha@acme.com");
+    await vi.waitFor(() => {
+      expect(find("#waitlist-problem").textContent).toContain(message);
+    });
+    expect(find("#waitlist-joined").hidden).toBe(true);
   });
 });
 

@@ -1,16 +1,17 @@
-import { campaignEvent, capture, pageView } from "./analytics";
+import { campaignEvent, capture, pageView, waitlistEvent } from "./analytics";
 import { log } from "./logger";
 import { withSecurityHeaders } from "./security-headers";
 
 /**
  * Methods the public site may use. The backend enforces its own list too.
- * A POST must come from our own page. Campaigns cost money to create, so they
- * also have a stricter rate limit.
+ * A POST must come from our own page. Campaigns cost money to create and
+ * sign-ups fill a list, so both also have a stricter rate limit.
  */
 const READ_METHODS: readonly string[] = ["GET", "HEAD"];
 const CAMPAIGN_METHODS: readonly string[] = ["GET", "HEAD", "POST"];
-const EVENT_METHODS: readonly string[] = ["POST"];
+const POST_ONLY: readonly string[] = ["POST"];
 const EVENTS_PATH = "/api/events";
+const WAITLIST_PATH = "/api/waitlist";
 const CAMPAIGN_PATH = /^\/api\/campaigns(?:\/|$)/;
 const MAX_BODY_CHARS = 4096;
 
@@ -54,7 +55,8 @@ export async function handleApiRequest(
 
   const isEvent = url.pathname === EVENTS_PATH;
   const isCampaign = CAMPAIGN_PATH.test(url.pathname);
-  const methods = isEvent ? EVENT_METHODS : isCampaign ? CAMPAIGN_METHODS : READ_METHODS;
+  const isWaitlist = url.pathname === WAITLIST_PATH;
+  const methods = isEvent || isWaitlist ? POST_ONLY : isCampaign ? CAMPAIGN_METHODS : READ_METHODS;
   if (!methods.includes(request.method)) {
     return jsonError(405, "method_not_allowed", "Method not allowed", requestId, {
       Allow: methods.join(", "),
@@ -69,10 +71,11 @@ export async function handleApiRequest(
   // Fail open: if the rate limiter itself errors, serve the request rather
   // than take the site down, and log it so it can be investigated.
   try {
-    const limiter = isPost && isCampaign ? env.CAMPAIGN_RATE_LIMITER : env.API_RATE_LIMITER;
-    const { success } = await limiter.limit({
-      key: rateLimitKey(request.headers.get("CF-Connecting-IP")),
-    });
+    const strict = isPost && (isCampaign || isWaitlist);
+    const limiter = strict ? env.CAMPAIGN_RATE_LIMITER : env.API_RATE_LIMITER;
+    const client = rateLimitKey(request.headers.get("CF-Connecting-IP"));
+    // Sign-ups are counted apart, so reading websites never blocks signing up.
+    const { success } = await limiter.limit({ key: isWaitlist ? `waitlist:${client}` : client });
     if (!success) {
       log("warn", "rate_limited", { requestId, path: url.pathname });
       return jsonError(429, "rate_limited", "Too many requests. Wait a minute.", requestId, {
@@ -131,13 +134,9 @@ export async function handleApiRequest(
   if (isPost) {
     const { status } = backendResponse;
     responseBody = await backendResponse.text();
-    const { event, properties } = campaignEvent(
-      url.pathname,
-      body ?? "",
-      status,
-      responseBody,
-      Date.now() - startedAt,
-    );
+    const { event, properties } = isWaitlist
+      ? waitlistEvent(status, responseBody)
+      : campaignEvent(url.pathname, body ?? "", status, responseBody, Date.now() - startedAt);
     ctx.waitUntil(capture(request, env, event, properties));
   }
 

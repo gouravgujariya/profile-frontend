@@ -119,8 +119,79 @@ describe("website page", () => {
   });
 });
 
+describe("about and pricing", () => {
+  it("can be reached from the profile, and lead to the tool", async () => {
+    await page.goto(stack.url);
+    await page.getByRole("link", { name: "See what I’m building" }).click();
+    await page.getByRole("heading", { name: "10 steps from a website" }).waitFor();
+    await page.getByRole("navigation").getByRole("link", { name: "Pricing" }).click();
+    await page.getByRole("heading", { name: "Pricing", level: 1 }).waitFor();
+    expect(await page.locator(".price strong").allTextContents()).toEqual(["$0", "$5", "$25"]);
+    await page.getByRole("link", { name: "Read a website" }).click();
+    await page.getByRole("button", { name: "Read website" }).waitFor();
+  });
+
+  it("uses its own font, not one from another website", async () => {
+    await page.goto(`${stack.url}/about`);
+    const loaded = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].map((font) => `${font.family} ${font.status}`);
+    });
+    expect(loaded).toEqual(["Manrope loaded"]);
+  });
+
+  it("lets visitors stop the moving balls, and has none for less motion", async () => {
+    await page.goto(`${stack.url}/about`);
+    const picture = (): Promise<string> =>
+      page.locator("canvas").evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
+    const moves = async (): Promise<boolean> => {
+      const before = await picture();
+      await page.waitForTimeout(300);
+      return (await picture()) !== before;
+    };
+    expect(await moves()).toBe(true);
+    await page.getByRole("button", { name: "Pause motion" }).click();
+    await page.getByRole("button", { name: "Play motion" }).waitFor();
+    expect(await moves()).toBe(false);
+    await page.getByRole("button", { name: "Play motion" }).click();
+    expect(await moves()).toBe(true);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.getByRole("button", { name: "Pause motion" }).waitFor({ state: "hidden" });
+    expect(await moves()).toBe(false);
+  });
+
+  it("says a plan isn't ready and signs the visitor up for it", async () => {
+    await page.goto(`${stack.url}/pricing`);
+    await page.getByRole("button", { name: "Choose Starter" }).click();
+    const dialog = page.getByRole("dialog", { name: "The Starter plan isn’t ready yet" });
+    await dialog.waitFor();
+    // The browser accepts this address; the backend does not.
+    await dialog.getByLabel("Email").fill("asha@acme");
+    await dialog.getByRole("button", { name: "Sign up" }).click();
+    await page.getByText("Enter an email address like name@company.com.").waitFor();
+    await page.getByLabel("Email").fill("asha@acme.com");
+    await page.getByRole("button", { name: "Sign up" }).click();
+    await page.getByText("We’ll email asha@acme.com when the Starter plan opens.").waitFor();
+    await page.getByRole("button", { name: "Done" }).click();
+    expect(await page.locator("#waitlist").isVisible()).toBe(false);
+
+    const list = await fetch(`${stack.url}/api/waitlist`);
+    expect(list.status).toBe(405);
+    expect((await post("/api/waitlist", "https://evil.example")).status).toBe(403);
+  });
+
+  it("closes with the Escape key, without signing up", async () => {
+    await page.goto(`${stack.url}/pricing`);
+    await page.getByRole("button", { name: "Choose Free" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+  });
+});
+
 describe("whole site", () => {
-  it.each(["/", "/campaign"])("%s fits a phone screen", async (path) => {
+  it.each(["/", "/campaign", "/about", "/pricing"])("%s fits a phone screen", async (path) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto(stack.url + path);
     await page.getByRole("heading", { level: 1 }).waitFor();
@@ -147,5 +218,6 @@ describe("whole site", () => {
     expect(statuses[0]).toBe(400);
     expect(statuses.at(-1)).toBe(429);
     expect((await fetch(`${stack.url}/api/profile`)).status).toBe(200);
+    expect((await post("/api/waitlist", stack.url)).status).toBe(400);
   });
 });

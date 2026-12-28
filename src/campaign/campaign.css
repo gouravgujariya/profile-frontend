@@ -1,102 +1,3 @@
-:root {
-  --bg: #ffffff;
-  --panel: #f1f5f2;
-  --text: #1d2420;
-  --muted: #59655e;
-  --line: #d3dcd6;
-  --action: #0f7a37;
-  --on-action: #ffffff;
-  --field: #fff0b8;
-  --field-text: #5b4300;
-  --problem: #a33a12;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
-  line-height: 1.55;
-  color: var(--text);
-  background: var(--bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121714;
-    --panel: #1b231e;
-    --text: #e9efeb;
-    --muted: #a2b0a7;
-    --line: #33403a;
-    --action: #4cc47a;
-    --on-action: #07210f;
-    --field: #4b3c0c;
-    --field-text: #ffe9a3;
-    --problem: #ff9d77;
-  }
-}
-
-* {
-  box-sizing: border-box;
-}
-
-[hidden] {
-  display: none !important;
-}
-
-body {
-  margin: 0;
-}
-
-main {
-  max-width: 68rem;
-  margin: 0 auto;
-  padding: 3rem 1.25rem 5rem;
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(1.75rem, 4.5vw, 2.5rem);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-
-h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.5rem;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-}
-
-h3 {
-  margin: 2.25rem 0 0.5rem;
-  font-size: 1.125rem;
-  line-height: 1.35;
-}
-
-p,
-ul {
-  margin: 0 0 0.75rem;
-}
-
-a {
-  color: var(--action);
-  overflow-wrap: anywhere;
-}
-
-.intro {
-  max-width: 38rem;
-  margin: 0.75rem 0 2rem;
-  color: var(--muted);
-  font-size: 1.0625rem;
-}
-
-.muted {
-  color: var(--muted);
-}
-
 /* Form */
 
 .company-form {
@@ -104,61 +5,6 @@ a {
   grid-template-columns: 1fr 1fr auto;
   gap: 1rem;
   align-items: end;
-}
-
-label {
-  display: grid;
-  gap: 0.35rem;
-  font-weight: 600;
-}
-
-input {
-  width: 100%;
-  min-height: 3rem;
-  padding: 0 0.875rem;
-  border: 1px solid var(--muted);
-  border-radius: 6px;
-  font: inherit;
-  font-weight: 400;
-  color: inherit;
-  background: var(--bg);
-}
-
-button,
-.button {
-  min-height: 3rem;
-  padding: 0 1.25rem;
-  border: 1px solid var(--action);
-  border-radius: 6px;
-  font: inherit;
-  font-weight: 600;
-  color: var(--on-action);
-  background: var(--action);
-  cursor: pointer;
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-
-button.secondary,
-.button.secondary {
-  min-height: 2.5rem;
-  padding: 0 0.875rem;
-  color: var(--action);
-  background: transparent;
-}
-
-button:disabled {
-  opacity: 0.55;
-  cursor: progress;
-}
-
-:is(button, input, a, summary):focus-visible {
-  outline: 3px solid var(--action);
-  outline-offset: 2px;
 }
 
 /* Status */
@@ -202,8 +48,8 @@ button:disabled {
   grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
   gap: 3rem;
   align-items: start;
-  margin-top: 2.5rem;
-  padding-top: 2.5rem;
+  margin-top: 3rem;
+  padding-top: 3rem;
   border-top: 1px solid var(--line);
 }
 
@@ -235,6 +81,7 @@ button:disabled {
   max-height: 20rem;
   overflow: auto;
   padding: 0.75rem;
+  border-radius: 0.5rem;
   font-size: 0.9375rem;
   white-space: pre-line;
   background: var(--panel);
@@ -262,22 +109,6 @@ dt {
 
 dd {
   margin: 0;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-  margin-top: 1.25rem;
-}
-
-.actions .button.secondary {
-  min-height: 3rem;
-}
-
-.warning {
-  color: var(--problem);
 }
 
 .saved {
@@ -331,9 +162,10 @@ dd {
 }
 
 .email article {
-  padding: 1.125rem 1.25rem 1.25rem;
-  background: var(--panel);
-  border-radius: 6px;
+  padding: 1.25rem 1.5rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
 }
 
 .email h4 {
@@ -351,34 +183,15 @@ dd {
   white-space: pre-line;
 }
 
-mark {
-  padding: 0 0.3em;
-  border-radius: 3px;
-  color: var(--field-text);
-  background: var(--field);
-}
-
 .to-confirm {
   margin: 1rem 0 1.5rem;
   padding: 1.125rem 1.25rem 0.5rem;
   border: 1px solid var(--field-text);
-  border-radius: 6px;
+  border-radius: 0.75rem;
 }
 
 .to-confirm h3 {
   margin-top: 0;
-}
-
-.env-badge {
-  position: fixed;
-  right: 1rem;
-  bottom: 1rem;
-  padding: 0.3rem 0.75rem;
-  border-radius: 6px;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: #ffffff;
-  background: #6c5ce7;
 }
 
 @media (max-width: 52rem) {
