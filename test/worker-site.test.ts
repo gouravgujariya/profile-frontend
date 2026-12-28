@@ -75,6 +75,25 @@ describe("pages", () => {
     expect(hidden.map(([name]) => name)).toEqual(["campaign.html"]);
   });
 
+  it("have the same footer", () => {
+    const footer = (page: string): string => /<footer[^]*<\/footer>/.exec(page)?.[0] ?? "";
+    expect(footer(aboutPage)).toContain("A for Analytics");
+    expect(footer(campaignPage)).toBe(footer(aboutPage));
+    expect(footer(pricingPage)).toBe(footer(aboutPage));
+  });
+
+  it("say honestly how many of the 10 steps work", () => {
+    const states = [...aboutPage.matchAll(/class="state (\w+)">([^<]+)</g)];
+    expect(states).toHaveLength(10);
+    // When a step opens, change its label and the heading together.
+    expect(states.filter(([, state]) => state === "now")).toHaveLength(1);
+    expect(aboutPage).toContain("<span>One works today.</span>");
+    const labels = states.map(([, state = "", label = ""]) => `${state}: ${label}`);
+    expect(new Set(labels)).toEqual(
+      new Set(["now: Works today", "testing: In testing", "planned: Planned"]),
+    );
+  });
+
   it("have the same menu, with the current page marked", () => {
     const menu = (page: string): string => /<header[^]*<\/header>/.exec(page)?.[0] ?? "";
     const current = ' aria-current="page"';

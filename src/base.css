@@ -1,24 +1,35 @@
-/* Colours, type and controls shared by the product pages. */
+/* The A for Analytics look, shared by the product pages: colours, type, menu, controls. */
+
+@font-face {
+  font-family: Manrope;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/manrope-latin.woff2") format("woff2");
+}
 
 :root {
-  --bg: #ffffff;
-  --panel: #f1f5f2;
-  --text: #1d2420;
-  --muted: #59655e;
-  --line: #d3dcd6;
-  --action: #0f7a37;
+  --bg: #f7f8f5;
+  --surface: #ffffff;
+  --panel: #eef1ec;
+  --text: #25332b;
+  --muted: #58685e;
+  --line: #dde2da;
+  --action: #38635f;
   --on-action: #ffffff;
-  --field: #fff0b8;
-  --field-text: #5b4300;
-  --problem: #a33a12;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
+  --tint: #e5e8e3;
+  /* The sage ground behind the example */
+  --sage: #cdd6c6;
+  /* The dark band */
+  --band: #151d19;
+  --band-text: #f1f5f0;
+  --band-muted: #bac7bc;
+  --band-line: #2f3a34;
+  --band-accent: #8fb3ae;
+  --field: #fbf0cc;
+  --field-text: #5f4608;
+  --problem: #a8322c;
+  --edge: max(1.5rem, calc((100% - 80rem) / 2));
+  font-family: Manrope, system-ui, sans-serif;
   line-height: 1.55;
   color: var(--text);
   background: var(--bg);
@@ -26,16 +37,20 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121714;
-    --panel: #1b231e;
-    --text: #e9efeb;
-    --muted: #a2b0a7;
-    --line: #33403a;
-    --action: #4cc47a;
-    --on-action: #07210f;
-    --field: #4b3c0c;
-    --field-text: #ffe9a3;
-    --problem: #ff9d77;
+    --bg: #1c231f;
+    --surface: #303632;
+    --panel: #272e2a;
+    --text: #f4f6f2;
+    --muted: #b8c5ba;
+    --line: #444d47;
+    --action: #91b5ab;
+    --on-action: #1c231f;
+    --tint: #343c37;
+    --sage: #2f3d36;
+    --band: #121815;
+    --field: #3a321d;
+    --field-text: #e4c875;
+    --problem: #f08a82;
   }
 }
 
@@ -52,29 +67,33 @@ body {
 }
 
 main {
-  max-width: 68rem;
-  margin: 0 auto;
-  padding: 3rem 1.25rem 5rem;
+  padding: clamp(2.5rem, 5vw, 4.5rem) var(--edge) 6rem;
+}
+
+h1,
+h2 {
+  font-weight: 500;
+  text-wrap: balance;
 }
 
 h1 {
   margin: 0;
-  font-size: clamp(1.75rem, 4.5vw, 2.5rem);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
+  font-size: clamp(2.4rem, 2.3vw + 1.9rem, 3.875rem);
+  line-height: 1.03;
+  letter-spacing: -0.045em;
 }
 
 h2 {
   margin: 0 0 0.5rem;
   font-size: 1.5rem;
   line-height: 1.25;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 h3 {
   margin: 2.25rem 0 0.5rem;
   font-size: 1.125rem;
+  font-weight: 600;
   line-height: 1.35;
 }
 
@@ -89,10 +108,10 @@ a {
 }
 
 .intro {
-  max-width: 38rem;
-  margin: 0.75rem 0 2rem;
-  color: var(--muted);
-  font-size: 1.0625rem;
+  max-width: 34rem;
+  margin: 1.25rem 0 2rem;
+  font-size: clamp(1.0625rem, 0.3vw + 1rem, 1.25rem);
+  line-height: 1.5;
 }
 
 .muted {
@@ -103,37 +122,76 @@ a {
   color: var(--problem);
 }
 
-/* Name and page links, the same on every product page */
+/* Menu and footer, the same on every product page */
 
 .site-header {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 2rem;
+  gap: 0 2rem;
+  align-items: center;
   justify-content: space-between;
-  max-width: 68rem;
-  margin: 0 auto;
-  padding: 1rem 1.25rem 0;
+  min-height: 4.5rem;
+  padding: 0 var(--edge);
+  border-bottom: 1px solid var(--line);
 }
 
-.site-header a {
-  display: inline-block;
-  padding: 0.5rem 0;
+.site-header a,
+.site-footer a {
   color: inherit;
   text-decoration: none;
 }
 
-.site-header a:hover {
-  text-decoration: underline;
+.brand {
+  display: inline-flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 1.375rem;
+  letter-spacing: -0.03em;
+}
+
+.brand svg {
+  width: 1.25rem;
+  color: var(--action);
 }
 
 .site-header nav {
   display: flex;
-  gap: 1.5rem;
+  gap: 1.75rem;
 }
 
-.site-header [aria-current] {
-  font-weight: 700;
+.site-header nav a {
+  padding: 0.65rem 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.site-header nav a:is(:hover, [aria-current]) {
   box-shadow: inset 0 -2px var(--action);
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  padding: 1.75rem var(--edge) 5rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+.site-footer p:first-child {
+  flex: 1 1 100%;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.site-footer a {
+  text-decoration: underline;
 }
 
 /* Controls */
@@ -146,27 +204,33 @@ label {
 
 input {
   width: 100%;
-  min-height: 3rem;
+  min-height: 2.875rem;
   padding: 0 0.875rem;
   border: 1px solid var(--muted);
-  border-radius: 6px;
+  border-radius: 0.5rem;
   font: inherit;
   font-weight: 400;
   color: inherit;
-  background: var(--bg);
+  background: var(--surface);
+}
+
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 button,
 .button {
-  min-height: 3rem;
-  padding: 0 1.25rem;
-  border: 1px solid var(--action);
-  border-radius: 6px;
+  min-height: 2.875rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: 999px;
   font: inherit;
   font-weight: 600;
   color: var(--on-action);
   background: var(--action);
   cursor: pointer;
+  transition: background 180ms;
 }
 
 .button {
@@ -175,12 +239,17 @@ button,
   text-decoration: none;
 }
 
-button.secondary,
-.button.secondary {
-  min-height: 2.5rem;
-  padding: 0 0.875rem;
-  color: var(--action);
-  background: transparent;
+:is(button, .button):hover {
+  background: color-mix(in oklab, var(--action) 84%, var(--bg));
+}
+
+:is(button, .button).secondary {
+  color: var(--text);
+  background: var(--tint);
+}
+
+:is(button, .button).secondary:hover {
+  background: color-mix(in oklab, var(--tint) 88%, var(--text));
 }
 
 button:disabled {
@@ -189,8 +258,8 @@ button:disabled {
 }
 
 :is(button, input, a, summary):focus-visible {
-  outline: 3px solid var(--action);
-  outline-offset: 2px;
+  outline: 2px solid var(--action);
+  outline-offset: 3px;
 }
 
 .actions {
@@ -199,10 +268,6 @@ button:disabled {
   gap: 0.75rem;
   align-items: center;
   margin-top: 1.25rem;
-}
-
-.actions .secondary {
-  min-height: 3rem;
 }
 
 mark {
@@ -222,4 +287,15 @@ mark {
   font-weight: 700;
   color: #ffffff;
   background: #6c5ce7;
+}
+
+/* On a phone the menu gets its own row, so every page stays one tap away. */
+@media (max-width: 40rem) {
+  .site-header {
+    padding-top: 0.5rem;
+  }
+
+  .site-header nav {
+    flex: 1 1 100%;
+  }
 }

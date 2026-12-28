@@ -17,7 +17,7 @@ The profile website — a Cloudflare Worker that serves a Vite-built static site
 - **Static site** (`index.html`, `src/`, `public/`) is built by Vite into `dist/client` and served by Workers Static Assets with the security headers in `public/_headers`.
 - **`/api/*`** runs `worker/index.ts` first (`run_worker_first`). The Worker allows only `GET`/`HEAD` (plus same-origin `POST` on `/api/campaigns` and `/api/waitlist`, with a stricter limit), rate-limits per IP, strips cookies/auth, and forwards to the backend via the **`API` service binding**. The backend is never exposed publicly.
 - **`/campaign`** (`campaign.html`, `src/campaign/`) reads any website, saves what it says and can turn it into a cold email campaign draft. The data is saved in the backend; `src/campaign/saved.ts` only remembers, per browser, which websites were read, because the site has no accounts.
-- **`/about`** and **`/pricing`** (`about.html`, `pricing.html`, `src/pages.css`) say what the product is and what it will cost. No plan is open yet: choosing one says so and signs the visitor up through `/api/waitlist` (`src/pricing/`). Nothing can be paid. Plan names, prices and limits are plain text in `pricing.html`; a new plan id also has to be added in the backend.
+- **`/about`** and **`/pricing`** (`about.html`, `pricing.html`, `src/pages.css`) say what the product, A for Analytics, is and what it will cost. The look and most of the About text come from `gtm_frontend`; About labels each of the 10 steps as working, in testing or planned. No plan is open yet: choosing one says so and signs the visitor up through `/api/waitlist` (`src/pricing/`). Nothing can be paid. Plan names, prices and limits are plain text in `pricing.html`; a new plan id also has to be added in the backend.
 - The page shows a **DEV / UAT badge** (from `/api/health`) so testers always know which environment they're on.
 
 ## Project structure
@@ -34,6 +34,8 @@ The profile website — a Cloudflare Worker that serves a Vite-built static site
 │   ├── http.ts               # Calls whose error messages are shown to the visitor
 │   ├── render.ts             # DOM rendering (textContent only — no innerHTML)
 │   ├── base.css, pages.css   # Shared product styles; About and Pricing
+│   ├── balls.ts              # The balls that drift behind the About page
+│   ├── fonts/                # Manrope, served by us (SIL Open Font License, see OFL.txt)
 │   └── styles.css            # Profile page
 ├── public/                   # Copied as-is: _headers, favicon, robots.txt, 404.html
 ├── worker/                   # The Cloudflare Worker (runs for /api/* only)

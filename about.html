@@ -5,112 +5,194 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Enter your company’s website and get a cold email campaign based on what it says"
+      content="Paste a client’s website and get a cold email campaign written from what it says. You check every email before you send it."
     />
     <meta name="color-scheme" content="light dark" />
-    <title>About: your website, turned into a cold email campaign</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>A for Analytics: cold email campaigns for outbound agencies</title>
+    <link rel="icon" href="/ring.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/base.css" />
     <link rel="stylesheet" href="/src/pages.css" />
     <script type="module" src="/src/env-badge.ts"></script>
+    <script type="module" src="/src/balls.ts"></script>
     <script type="module" src="/src/pageview.ts"></script>
   </head>
   <body>
     <div id="env-badge" class="env-badge" hidden></div>
     <header class="site-header">
-      <a href="/">Gourav Gujariya</a>
+      <a class="brand" href="/about">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="7.25" fill="none" stroke="currentColor" stroke-width="5.5" />
+        </svg>
+        A for Analytics
+      </a>
       <nav aria-label="Main">
         <a href="/campaign">Read a website</a>
         <a href="/about" aria-current="page">About</a>
         <a href="/pricing">Pricing</a>
       </nav>
     </header>
-    <main>
-      <h1>Your website already says what to write in a cold email</h1>
-      <p class="intro">
-        Enter your company’s website, or a client’s. This tool reads the main pages, saves what they
-        say and turns that into a short email campaign for you to check and send.
-      </p>
-      <p class="actions">
-        <a class="button" href="/campaign">Read a website</a>
-        <a class="button secondary" href="/pricing">See pricing</a>
-      </p>
+    <main class="about">
+      <section class="opening">
+        <div>
+          <h1>Cold email campaigns, signed off</h1>
+          <p class="intro">
+            For outbound agencies: paste a client’s website and get a campaign written from what it
+            says. You check every email, and nothing is sent for you.
+          </p>
+          <p class="actions">
+            <a class="button" href="/campaign">Read a website</a>
+            <a class="button secondary" href="#how-it-works">See the 10 steps</a>
+          </p>
+          <p>Reading a website works today. Writing the campaign is still being tested.</p>
+          <button id="motion" class="secondary motion" type="button" hidden>Pause motion</button>
+        </div>
+        <figure class="example">
+          <div class="stage">
+            <div class="window">
+              <p>Brightchair</p>
+              <div>
+                <h3>The website says</h3>
+                <p>
+                  Brightchair is scheduling software for dental clinics. When a patient cancels, it
+                  <b>offers the slot to your waiting list</b> by WhatsApp and SMS.
+                </p>
+              </div>
+              <div>
+                <h3>The first email says</h3>
+                <p>Hi <mark>first_name</mark>,</p>
+                <p>
+                  When someone cancels at ten, the eleven o’clock chair often stays empty.
+                  Brightchair <b>offers that slot to your waiting list</b> by WhatsApp and SMS, so
+                  reception doesn’t have to start calling.
+                </p>
+                <p>Worth a look?</p>
+              </div>
+            </div>
+            <div class="note">
+              <h3>Not on the website, so it asks you</h3>
+              <p>What does Brightchair cost?</p>
+            </div>
+          </div>
+          <figcaption>An example with a made-up company.</figcaption>
+        </figure>
+      </section>
 
-      <section class="example" aria-labelledby="example-title">
-        <h2 id="example-title">From a page to an email</h2>
-        <p class="muted">An example with a made-up company that sells software to dentists.</p>
-        <div class="example-parts">
-          <figure>
-            <figcaption>The website says</figcaption>
-            <blockquote>
-              <p>
-                Brightchair is scheduling software for dental clinics. When a patient cancels, it
-                <b>offers the slot to your waiting list</b> by WhatsApp and SMS.
-              </p>
-            </blockquote>
-          </figure>
-          <figure>
-            <figcaption>The email says</figcaption>
-            <blockquote>
-              <p><strong>cancelled this morning</strong></p>
-              <p>Hi <mark>first_name</mark>,</p>
-              <p>
-                When someone cancels at ten, the eleven o’clock chair often stays empty. Brightchair
-                <b>offers that slot to your waiting list</b> by WhatsApp and SMS, so reception
-                doesn’t have to start calling.
-              </p>
-              <p>Worth a look?</p>
-            </blockquote>
-          </figure>
-          <figure>
-            <figcaption>The website doesn’t say, so it asks you</figcaption>
-            <blockquote><p>What does Brightchair cost?</p></blockquote>
-          </figure>
+      <section id="how-it-works" class="band">
+        <h2>10 steps from a website to a draft campaign. <span>One works today.</span></h2>
+        <p>
+          This is the whole plan. A person signs off each step before the next one starts, and the
+          campaign ends as a draft that a person has to start.
+        </p>
+        <div class="phases">
+          <div>
+            <h3>Strategy</h3>
+            <ol start="1">
+              <li>
+                <span aria-hidden="true">1</span> <span>Read the client’s website</span>
+                <span class="state now">Works today</span>
+              </li>
+              <li>
+                <span aria-hidden="true">2</span> <span>Ideal customer</span>
+                <span class="state testing">In testing</span>
+              </li>
+              <li>
+                <span aria-hidden="true">3</span> <span>Competitors to leave out</span>
+                <span class="state planned">Planned</span>
+              </li>
+              <li>
+                <span aria-hidden="true">4</span> <span>Campaign angle</span>
+                <span class="state testing">In testing</span>
+              </li>
+              <li>
+                <span aria-hidden="true">5</span> <span>Offer</span>
+                <span class="state testing">In testing</span>
+              </li>
+            </ol>
+          </div>
+          <div>
+            <h3>Data</h3>
+            <ol start="6">
+              <li>
+                <span aria-hidden="true">6</span> <span>Companies to contact</span>
+                <span class="state planned">Planned</span>
+              </li>
+              <li>
+                <span aria-hidden="true">7</span> <span>A written reason for each one</span>
+                <span class="state planned">Planned</span>
+              </li>
+              <li>
+                <span aria-hidden="true">8</span> <span>Decision-makers, with verified emails</span>
+                <span class="state planned">Planned</span>
+              </li>
+              <li>
+                <span aria-hidden="true">9</span> <span>Email copy</span>
+                <span class="state testing">In testing</span>
+              </li>
+            </ol>
+          </div>
+          <div>
+            <h3>Launch</h3>
+            <ol start="10">
+              <li>
+                <span aria-hidden="true">10</span> <span>Draft in your sending tool</span>
+                <span class="state planned">Planned</span>
+              </li>
+            </ol>
+          </div>
         </div>
       </section>
 
-      <section id="how-it-works" class="reading">
-        <h2>How it works</h2>
-        <ol>
-          <li>
-            <strong>It checks that the website exists.</strong> If the address is wrong, you know
-            straight away.
-          </li>
-          <li>
-            <strong>It reads the main pages.</strong> That is the home page and up to five more,
-            such as About and Pricing.
-          </li>
-          <li>
-            <strong>It saves what they say.</strong> Check the text, download it or come back to it
-            later.
-          </li>
-          <li>
-            <strong>It writes the campaign.</strong> You get who to contact, what to offer them and
-            three emails.
-          </li>
-        </ol>
+      <section class="questions">
+        <h2>Questions before the first campaign</h2>
+        <div>
+          <div>
+            <h3>Does it send the campaign?</h3>
+            <p>
+              No. It writes the emails. You check them, copy them and send them from your own tool.
+            </p>
+          </div>
+          <div>
+            <h3>What does it need from the client?</h3>
+            <p>
+              Only their website for now. What the website leaves out, such as the price, comes back
+              as a question for you.
+            </p>
+          </div>
+          <div>
+            <h3>Which websites can it read?</h3>
+            <p>
+              Most public ones, including those that need JavaScript. It reads the home page and up
+              to five more, such as About and Pricing. If a website refuses to be read, it tells you
+              and stops there.
+            </p>
+          </div>
+          <div>
+            <h3>Who can see a website I saved?</h3>
+            <p>
+              Every saved website has its own private link. Anyone you give that link to can open
+              it, so share it with care.
+            </p>
+          </div>
+          <div>
+            <h3>What does it not do?</h3>
+            <p>
+              It doesn’t buy domains, warm inboxes or handle replies. Those stay in your sending
+              tool.
+            </p>
+          </div>
+        </div>
       </section>
 
-      <section class="reading">
-        <h2>What it leaves to you</h2>
-        <ul>
-          <li>It never sends an email. You check each one, copy it and send it yourself.</li>
-          <li>It doesn’t get around websites that refuse to be read. It tells you instead.</li>
-          <li>
-            Every saved website has its own private link. Anyone you give that link to can open it,
-            so share it with care.
-          </li>
-        </ul>
-      </section>
-
-      <section class="reading">
-        <h2>What works today</h2>
-        <p>
-          Reading and saving a website works now, for free and without an account. Writing the
-          campaign is still being tested, and the plans aren’t open yet.
-          <a href="/pricing">Choose a plan</a> to hear first when they are.
-        </p>
+      <section class="closing">
+        <h2>Start with one website</h2>
+        <p>It’s free and needs no account. <a href="/pricing">Pricing</a> shows what comes next.</p>
+        <a class="button" href="/campaign">Read a website</a>
       </section>
     </main>
+    <footer class="site-footer">
+      <p>Outbound that’s signed off before it’s sent.</p>
+      <p>© 2026 A for Analytics</p>
+      <p>Made by <a href="/">Gourav Gujariya</a></p>
+    </footer>
   </body>
 </html>

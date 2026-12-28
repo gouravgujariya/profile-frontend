@@ -1,82 +1,248 @@
-/* About */
+/* About: its sections run edge to edge, so the dark band can too. */
 
-section {
-  margin-top: 4rem;
+.about {
+  padding-inline: 0;
 }
 
-.reading {
-  max-width: 42rem;
+.about > section {
+  padding-inline: var(--edge);
 }
 
-.reading li {
-  margin-bottom: 0.75rem;
-  padding-left: 0.35rem;
+/* About: the opening, with an example of what the tool makes */
+
+.opening {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 2rem 5rem;
+  align-items: start;
 }
 
-.reading :is(ol, ul) {
-  padding-left: 1.35rem;
+.opening .actions {
+  margin: 0 0 1.5rem;
 }
 
-.reading ::marker {
-  font-weight: 700;
-  color: var(--action);
+.example {
+  margin: 0;
+}
+
+.stage {
+  position: relative;
+  padding: 3.5rem 0 5.5rem 3.5rem;
+  border-radius: 1.25rem;
+  background: var(--sage);
+  overflow: hidden;
+}
+
+.window,
+.note {
+  font-size: 0.875rem;
+  background: var(--surface);
+  box-shadow: 0 1.25rem 2.5rem -1rem rgb(20 32 25 / 45%);
+}
+
+.window {
+  border-radius: 0.75rem 0 0 0.75rem;
+}
+
+.window > * {
+  margin: 0;
+  padding: 1rem 1.5rem;
+}
+
+.window > * + * {
+  border-top: 1px solid var(--line);
+}
+
+.window h3,
+.note h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.window div p,
+.note p {
+  margin: 0 0 0.6rem;
 }
 
 /* The same fact is underlined in the website and in the email made from it. */
-
-.example-parts {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 1.5rem 3rem;
-  margin-top: 1.5rem;
+.window b {
+  font-weight: inherit;
+  text-decoration: underline 2px var(--action);
+  text-underline-offset: 0.3em;
+  text-decoration-skip-ink: none;
 }
 
-figure {
-  margin: 0;
-}
-
-figure:nth-child(2) {
-  grid-row: span 2;
+.note {
+  position: absolute;
+  bottom: 1.75rem;
+  left: 1.75rem;
+  width: min(19rem, calc(100% - 3.5rem));
+  padding: 1rem 1.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
 }
 
 figcaption {
-  margin-bottom: 0.5rem;
-  font-weight: 700;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 
-blockquote {
+/* About: all ten steps, with how far each one is */
+
+.band {
+  margin-top: clamp(5rem, 9vw, 8rem);
+  padding-block: clamp(4rem, 7vw, 6.5rem);
+  color: var(--band-text);
+  background: var(--band);
+}
+
+.band h2,
+.questions h2,
+.closing h2 {
   margin: 0;
-  padding: 1.125rem 1.25rem 0.5rem;
-  background: var(--panel);
+  font-size: clamp(1.875rem, 1.7vw + 1.45rem, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
 }
 
-figure:nth-child(2) blockquote {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
+.band h2 {
+  max-width: 24ch;
 }
 
-blockquote b {
-  font-weight: inherit;
-  text-decoration: underline 3px var(--action);
-  text-underline-offset: 0.25em;
-  text-decoration-skip-ink: none;
+.band h2 span {
+  color: var(--band-accent);
+}
+
+.band > p {
+  max-width: 36rem;
+  margin: 1.25rem 0 0;
+  color: var(--band-muted);
+}
+
+.phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3rem;
+  margin-top: 3.5rem;
+}
+
+.phases h3 {
+  margin: 0;
+}
+
+.phases ol {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phases li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--band-line);
+}
+
+.phases li > span:first-child {
+  color: var(--band-muted);
+}
+
+.state {
+  font-size: 0.8125rem;
+  color: var(--band-muted);
+}
+
+.state.now {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--band);
+  background: var(--band-accent);
+}
+
+.state.testing {
+  color: var(--band-accent);
+}
+
+/* About: questions, then the way in */
+
+.questions {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 2rem 5rem;
+  margin-top: clamp(5rem, 9vw, 8rem);
+}
+
+.questions h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.questions div > div {
+  padding: 1.5rem 0 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.questions div > div:first-child {
+  padding-top: 0;
+}
+
+.closing {
+  margin-top: clamp(5rem, 9vw, 8rem);
+}
+
+.closing p {
+  margin: 1rem 0 2rem;
+}
+
+.closing .button {
+  width: 100%;
+  min-height: 5rem;
+  padding: 0 2.5rem;
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+/* About: the drifting balls (src/balls.ts) */
+
+.balls {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.motion {
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 /* Pricing: a price list, one line per plan */
 
 .plans {
-  margin: 0 0 1.5rem;
+  margin: 3rem 0 1.5rem;
   padding: 0;
   list-style: none;
 }
 
 .plans li {
   display: grid;
-  grid-template: "price name choose" auto "price limits choose" auto / 14rem minmax(0, 1fr) auto;
+  grid-template: "price name choose" auto "price limits choose" auto / 16rem minmax(0, 1fr) auto;
   gap: 0 2rem;
   align-items: center;
-  padding: 2rem 0;
+  padding: 2.25rem 0;
   border-top: 1px solid var(--line);
 }
 
@@ -102,10 +268,11 @@ blockquote b {
 }
 
 .price strong {
-  margin-right: 0.2rem;
-  font-size: 4rem;
+  margin-right: 0.3rem;
+  font-size: 4.25rem;
+  font-weight: 500;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.05em;
   color: var(--text);
 }
 
@@ -114,35 +281,48 @@ blockquote b {
   align-self: start;
   max-width: 36rem;
   margin: 0;
+  color: var(--muted);
 }
 
 dialog {
-  width: min(28rem, calc(100vw - 2rem));
-  padding: 1.75rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  width: min(29rem, calc(100vw - 2rem));
+  padding: 2rem;
+  border: 0;
+  border-radius: 1.25rem;
   color: inherit;
-  background: var(--bg);
+  background: var(--surface);
 }
 
 dialog::backdrop {
-  background: rgb(0 0 0 / 55%);
+  background: rgb(10 18 14 / 55%);
+}
+
+dialog input {
+  background: var(--bg);
 }
 
 dialog .muted {
   margin: 1.25rem 0 0;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 dialog .warning {
   margin: 0.5rem 0 0;
 }
 
-@media (max-width: 52rem) {
-  .example-parts {
+@media (max-width: 60rem) {
+  .opening,
+  .questions,
+  .phases {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .stage {
+    max-width: 40rem;
+  }
+}
+
+@media (max-width: 52rem) {
   .plans li {
     grid-template: "name price" auto "limits limits" auto "choose choose" auto / minmax(0, 1fr) auto;
     gap: 0.75rem 1rem;
@@ -153,6 +333,33 @@ dialog .warning {
   }
 
   .price strong {
-    font-size: 2.5rem;
+    font-size: 2.75rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .opening .button {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .stage {
+    padding: 1.25rem 0 1.25rem 1.25rem;
+  }
+
+  .window > * {
+    padding: 0.875rem 1rem;
+  }
+
+  .note {
+    position: static;
+    width: auto;
+    margin: 1rem 1.25rem 0 0;
+  }
+
+  .closing .button {
+    min-height: 3.5rem;
+    padding: 0 1.5rem;
+    font-size: 1.125rem;
   }
 }

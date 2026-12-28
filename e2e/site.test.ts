@@ -123,12 +123,42 @@ describe("about and pricing", () => {
   it("can be reached from the profile, and lead to the tool", async () => {
     await page.goto(stack.url);
     await page.getByRole("link", { name: "See what I’m building" }).click();
-    await page.getByRole("heading", { name: "How it works" }).waitFor();
-    await page.getByRole("link", { name: "Pricing", exact: true }).click();
+    await page.getByRole("heading", { name: "10 steps from a website" }).waitFor();
+    await page.getByRole("navigation").getByRole("link", { name: "Pricing" }).click();
     await page.getByRole("heading", { name: "Pricing", level: 1 }).waitFor();
     expect(await page.locator(".price strong").allTextContents()).toEqual(["$0", "$5", "$25"]);
     await page.getByRole("link", { name: "Read a website" }).click();
     await page.getByRole("button", { name: "Read website" }).waitFor();
+  });
+
+  it("uses its own font, not one from another website", async () => {
+    await page.goto(`${stack.url}/about`);
+    const loaded = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].map((font) => `${font.family} ${font.status}`);
+    });
+    expect(loaded).toEqual(["Manrope loaded"]);
+  });
+
+  it("lets visitors stop the moving balls, and has none for less motion", async () => {
+    await page.goto(`${stack.url}/about`);
+    const picture = (): Promise<string> =>
+      page.locator("canvas").evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
+    const moves = async (): Promise<boolean> => {
+      const before = await picture();
+      await page.waitForTimeout(300);
+      return (await picture()) !== before;
+    };
+    expect(await moves()).toBe(true);
+    await page.getByRole("button", { name: "Pause motion" }).click();
+    await page.getByRole("button", { name: "Play motion" }).waitFor();
+    expect(await moves()).toBe(false);
+    await page.getByRole("button", { name: "Play motion" }).click();
+    expect(await moves()).toBe(true);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.getByRole("button", { name: "Pause motion" }).waitFor({ state: "hidden" });
+    expect(await moves()).toBe(false);
   });
 
   it("says a plan isn't ready and signs the visitor up for it", async () => {
