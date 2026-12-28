@@ -16,7 +16,7 @@ The profile website — a Cloudflare Worker that serves a Vite-built static site
 
 - **Static site** (`index.html`, `src/`, `public/`) is built by Vite into `dist/client` and served by Workers Static Assets with the security headers in `public/_headers`.
 - **`/api/*`** runs `worker/index.ts` first (`run_worker_first`). The Worker allows only `GET`/`HEAD` (plus same-origin `POST` on `/api/campaigns`, with a stricter limit), rate-limits per IP, strips cookies/auth, and forwards to the backend via the **`API` service binding**. The backend is never exposed publicly.
-- **`/campaign`** (`campaign.html`, `src/campaign/`) turns a company website into a cold email campaign draft. It is not linked from the profile page.
+- **`/campaign`** (`campaign.html`, `src/campaign/`) reads any website, saves what it says and can turn it into a cold email campaign draft. It is not linked from the profile page. The data is saved in the backend; `src/campaign/saved.ts` only remembers, per browser, which websites were read, because the site has no accounts.
 - The page shows a **DEV / UAT badge** (from `/api/health`) so testers always know which environment they're on.
 
 ## Project structure
@@ -68,15 +68,15 @@ npm run dev                   # http://localhost:5173
 
 ## What the tests protect
 
-| If this fails               | Something that worked is now broken                                                |
-| --------------------------- | ---------------------------------------------------------------------------------- |
-| `test/app.test.ts`          | How profile data is checked and shown                                              |
-| `test/app-pages.test.ts`    | What each page does: loading, errors, retry, never paying for the AI twice         |
-| `test/app-campaign.test.ts` | How campaign data is checked and shown                                             |
-| `test/worker.test.ts`       | The `/api` proxy: allowed methods, headers, limits, only our own page may `POST`   |
-| `test/worker-site.test.ts`  | Environment config (dev must never use the uat or release backend) and page safety |
-| `e2e/site.test.ts`          | The whole site with the real backend: profile page, campaign journey, phone width  |
-| `scripts/smoke-test.sh`     | The site that was just deployed; the deploy is rolled back                         |
+| If this fails               | Something that worked is now broken                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `test/app.test.ts`          | How profile data is checked and shown                                                                   |
+| `test/app-pages.test.ts`    | What each page does: loading, errors, retry, never paying for the AI twice                              |
+| `test/app-campaign.test.ts` | How campaign data is checked and shown                                                                  |
+| `test/worker.test.ts`       | The `/api` proxy: allowed methods, headers, limits, only our own page may `POST`                        |
+| `test/worker-site.test.ts`  | Environment config (dev must never use the uat or release backend) and page safety                      |
+| `e2e/site.test.ts`          | The whole site with the real backend: profile page, reading and saving websites, campaigns, phone width |
+| `scripts/smoke-test.sh`     | The site that was just deployed; the deploy is rolled back                                              |
 
 `npm run test:e2e` needs Chrome and [profile-backend](https://github.com/gouravgujariya/profile-backend) cloned next to this folder with `npm ci` run in it (or set `BACKEND_DIR`). It never uses the internet, Cloudflare or a paid AI call.
 

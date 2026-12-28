@@ -3,10 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Turn a company website into a cold email campaign" />
+    <meta
+      name="description"
+      content="Read a company website and turn it into a cold email campaign"
+    />
     <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex" />
-    <title>Campaign from a website</title>
+    <title>Read any company website</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/campaign/campaign.css" />
     <script type="module" src="/src/campaign/main.ts"></script>
@@ -14,16 +17,12 @@
   <body>
     <div id="env-badge" class="env-badge" hidden></div>
     <main>
-      <h1>Turn a company website into a campaign</h1>
+      <h1>Read any company website</h1>
       <p class="intro">
-        Enter the company you want to win customers for. We read its website, then write who to
-        contact, what to offer and three emails. Nothing is sent.
+        Enter a website. We check that it exists, read its main pages and save what they say. You
+        can then turn it into a cold email campaign.
       </p>
       <form id="company-form" class="company-form">
-        <label>
-          Company name
-          <input name="companyName" required maxlength="120" autocomplete="organization" />
-        </label>
         <label>
           Website
           <input
@@ -36,13 +35,18 @@
             placeholder="company.com"
           />
         </label>
-        <button type="submit">Create campaign</button>
+        <label>
+          Company name (optional)
+          <input name="companyName" maxlength="120" autocomplete="organization" />
+        </label>
+        <button type="submit">Read website</button>
       </form>
       <div id="status" class="status" role="status" hidden></div>
       <div id="result" class="result" hidden>
         <section id="research" class="research" aria-label="What the website says"></section>
         <section id="campaign" class="campaign" aria-label="Campaign"></section>
       </div>
+      <section id="saved" class="saved" aria-label="Saved websites" hidden></section>
     </main>
     <noscript><p>This page needs JavaScript.</p></noscript>
   </body>

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { startStack, type Stack } from "./stack";
@@ -46,11 +47,11 @@ const post = (path: string, origin: string, body: unknown = {}): Promise<Respons
     body: JSON.stringify(body),
   });
 
-async function createCampaign(company: string, website: string): Promise<void> {
+async function readWebsite(website: string, company = ""): Promise<void> {
   await page.goto(`${stack.url}/campaign`);
-  await page.getByLabel("Company name").fill(company);
   await page.getByLabel("Website", { exact: true }).fill(website);
-  await page.getByRole("button", { name: "Create campaign" }).click();
+  await page.getByLabel("Company name").fill(company);
+  await page.getByRole("button", { name: "Read website" }).click();
 }
 
 describe("profile page", () => {
@@ -63,15 +64,19 @@ describe("profile page", () => {
   });
 });
 
-describe("campaign page", () => {
-  it("goes from a company website to three emails, and pays for the AI once", async () => {
-    await createCampaign("Brightchair", "brightchair.com");
-    await page.getByRole("heading", { name: "Campaign for Brightchair" }).waitFor();
-
+describe("website page", () => {
+  it("reads and saves a website, then writes three emails and pays for the AI once", async () => {
+    await readWebsite("brightchair.com");
+    await page.getByText("The website exists and its data is saved").waitFor();
+    await page.getByRole("heading", { name: "Brightchair", exact: true }).waitFor();
     expect(await page.locator(".research summary").allTextContents()).toEqual([
       "Brightchair: scheduling for dental clinics",
       "About Brightchair",
     ]);
+    expect(stack.aiRequests).toHaveLength(0);
+
+    await page.getByRole("button", { name: "Write a campaign from this" }).click();
+    await page.getByRole("heading", { name: "Campaign for Brightchair" }).waitFor();
     expect(await page.locator(".day").allTextContents()).toEqual(["Day 0", "Day 3", "Day 7"]);
     await page.getByText("What does it cost?").waitFor();
     expect(stack.aiRequests).toHaveLength(1);
@@ -83,16 +88,34 @@ describe("campaign page", () => {
     expect(stack.aiRequests).toHaveLength(1);
   });
 
-  it("asks before paying when the company is not on that website", async () => {
-    const paidBefore = stack.aiRequests.length;
-    await createCampaign("Globex", "brightchair.com");
-    await page.getByRole("button", { name: "It is right, write the campaign" }).waitFor();
-    expect(stack.aiRequests).toHaveLength(paidBefore);
+  it("reads a website that needs JavaScript, and gives the data back later", async () => {
+    await readWebsite("kiteboard.com", "Kiteboard");
+    await page.getByText("shared whiteboard for remote product teams").first().waitFor();
+
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("link", { name: "Download the data" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("kiteboard.com.json");
+    const file = await readFile(await download.path(), "utf8");
+    expect(JSON.parse(file)).toMatchObject({
+      companyName: "Kiteboard",
+      website: "https://kiteboard.com/",
+      pages: [{ title: "Kiteboard", headings: ["Plan together"] }],
+    });
+
+    await page.goto(`${stack.url}/campaign`);
+    await page.getByRole("link", { name: "Kiteboard" }).click();
+    await page.getByText("The website exists and its data is saved").waitFor();
   });
 
-  it("explains a website that refuses to be read", async () => {
-    await createCampaign("Acme", "blocked-site.com");
-    await page.getByText("it refused the request (HTTP 403)").waitFor();
+  it.each([
+    ["does not exist", "no-such-website.com", "There is no website at no-such-website.com"],
+    ["refuses to be read", "blocked-site.com", "it refused the request (HTTP 403)"],
+  ])("explains a website that %s", async (_name, website, message) => {
+    await readWebsite(website);
+    await page.getByText(message).waitFor();
+    expect(await page.locator("#result").isVisible()).toBe(false);
   });
 });
 

@@ -20,7 +20,14 @@ const campaign = (over: Record<string, unknown> = {}, nameFound = true) => ({
   status: "researched",
   research: {
     nameFound,
-    pages: [{ url: "https://acme.com/", title: "Acme home", headings: [], text: "We make tools" }],
+    pages: [
+      {
+        url: "https://acme.com/",
+        title: "Acme home",
+        headings: [],
+        text: "We make tools. ".repeat(20),
+      },
+    ],
   },
   draft: null,
   ...over,
@@ -80,6 +87,7 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
+  localStorage.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -91,13 +99,44 @@ describe("campaign page", () => {
   const open = (hash = ""): Promise<void> =>
     openPage(campaignHtml, () => import("../src/campaign/main"), hash);
 
-  function submit(company = "Acme", website = "acme.com"): void {
-    (find("[name=companyName]") as HTMLInputElement).value = company;
+  function submit(website = "acme.com", company = ""): void {
     (find("[name=website]") as HTMLInputElement).value = website;
+    (find("[name=companyName]") as HTMLInputElement).value = company;
     find("#company-form").dispatchEvent(new Event("submit", { cancelable: true }));
   }
+  const button = (label: string): HTMLElement => {
+    const all = [...document.querySelectorAll<HTMLElement>("#campaign button, #status button")];
+    const match = all.find((node) => node.textContent === label);
+    if (!match) throw new Error(`No button "${label}"`);
+    return match;
+  };
+  const saved = (): Promise<void> =>
+    vi.waitFor(() => {
+      expect(find("#campaign").textContent).toContain("its data is saved");
+    });
 
-  it("reads the website, writes the campaign and shows both", async () => {
+  it("reads a website from its address alone, saves it and never starts the AI by itself", async () => {
+    const calls = fakeApi({
+      "GET /api/health": health,
+      [CREATE]: () => json(campaign(), 201),
+    });
+    await open();
+    expect(find("#saved").hidden).toBe(true);
+    submit();
+    expect((find("#company-form button") as HTMLButtonElement).disabled).toBe(true);
+    await saved();
+    expect(calls).toEqual([CREATE]);
+    expect(find("#research").textContent).toContain("We make tools");
+    expect(find("#status").hidden).toBe(true);
+    expect((find("#company-form button") as HTMLButtonElement).disabled).toBe(false);
+    expect(location.hash).toBe(`#${ID}`);
+    expect(find("#env-badge").textContent).toBe("DEV");
+    expect(find("#campaign a").getAttribute("download")).toBe("acme.com.json");
+    expect(find("#saved").hidden).toBe(false);
+    expect(find("#saved a").getAttribute("href")).toBe(`#${ID}`);
+  });
+
+  it("writes the campaign when asked", async () => {
     const calls = fakeApi({
       "GET /api/health": health,
       [CREATE]: () => json(campaign(), 201),
@@ -105,46 +144,66 @@ describe("campaign page", () => {
     });
     await open();
     submit();
-    expect((find("#company-form button") as HTMLButtonElement).disabled).toBe(true);
+    await saved();
+    button("Write a campaign from this").click();
     await vi.waitFor(() => {
       expect(find("#campaign").textContent).toContain("Campaign for Acme");
     });
     expect(calls).toEqual([CREATE, WRITE]);
-    expect(find("#research").textContent).toContain("We make tools");
-    expect(find("#status").hidden).toBe(true);
-    expect((find("#company-form button") as HTMLButtonElement).disabled).toBe(false);
-    expect(location.hash).toBe(`#${ID}`);
-    expect(find("#env-badge").textContent).toBe("DEV");
+    expect(document.querySelectorAll("#saved li")).toHaveLength(1);
   });
 
-  it("asks before paying for the AI when the company is not on that website", async () => {
-    const calls = fakeApi({
+  it("warns when the company is not on that website", async () => {
+    fakeApi({
       "GET /api/health": health,
-      [CREATE]: () => json(campaign({}, false), 201),
-      [WRITE]: () => json(READY),
+      [CREATE]: () => json(campaign({ companyName: "Globex" }, false), 201),
     });
     await open();
-    submit("Globex");
-    await vi.waitFor(() => {
-      expect(find("#status").textContent).toContain("“Globex” does not appear on acme.com");
+    submit("acme.com", "Globex");
+    await saved();
+    expect(find("#campaign").textContent).toContain("“Globex” does not appear on acme.com");
+  });
+
+  it("does not offer a campaign when the website says too little", async () => {
+    const pages = [{ url: "https://acme.com/", title: "Soon", headings: [], text: "" }];
+    fakeApi({
+      "GET /api/health": health,
+      [CREATE]: () => json(campaign({ research: { nameFound: true, pages } }), 201),
     });
-    expect(calls).toEqual([CREATE]);
-    find("#status button").click();
-    await vi.waitFor(() => {
-      expect(find("#campaign").textContent).toContain("Campaign for Acme");
+    await open();
+    submit();
+    await saved();
+    expect(find("#campaign").textContent).toContain("too little text");
+    expect(() => button("Write a campaign from this")).toThrow();
+  });
+
+  it("remembers saved websites for the next visit, and survives blocked storage", async () => {
+    fakeApi({ "GET /api/health": health, [CREATE]: () => json(campaign(), 201) });
+    await open();
+    submit();
+    await saved();
+    await open();
+    expect(find("#saved").textContent).toContain("Acme acme.com");
+
+    localStorage.setItem("saved-websites", "{broken");
+    await open();
+    expect(find("#saved").hidden).toBe(true);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
     });
-    expect(calls).toEqual([CREATE, WRITE]);
+    submit();
+    await saved();
   });
 
   it("explains a website that cannot be read and lets the visitor try again", async () => {
     const calls = fakeApi({
       "GET /api/health": health,
-      [CREATE]: failure(422, "website_unreachable", "It refused the request (HTTP 403)."),
+      [CREATE]: failure(422, "website_not_found", "There is no website at acme.com."),
     });
     await open();
     submit();
     await vi.waitFor(() => {
-      expect(find("#status").textContent).toContain("HTTP 403");
+      expect(find("#status").textContent).toContain("There is no website at acme.com.");
     });
     expect(calls).toEqual([CREATE]);
     expect(find("#result").hidden).toBe(true);
@@ -159,6 +218,8 @@ describe("campaign page", () => {
     });
     await open();
     submit();
+    await saved();
+    button("Write a campaign from this").click();
     await vi.waitFor(() => {
       expect(find("#status").textContent).toContain("Could not be written.");
     });
@@ -189,6 +250,8 @@ describe("campaign page", () => {
     });
     await open();
     submit();
+    await saved();
+    button("Write a campaign from this").click();
     await vi.waitFor(() => {
       expect(calls).toContain(WRITE);
     });

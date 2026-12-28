@@ -3,6 +3,7 @@
  * untrusted, so everything is written with textContent, never as HTML.
  */
 import type { Campaign, CampaignDraft, CampaignEmail, ResearchPage } from "./api";
+import type { SavedWebsite } from "./saved";
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -14,6 +15,9 @@ function el<K extends keyof HTMLElementTagNameMap>(
   node.append(...children);
   return node;
 }
+
+const shortAddress = (url: string): string =>
+  url.replace(/^https:\/\/(?:www\.)?/, "").replace(/\/$/, "");
 
 const listOf = (items: string[]): HTMLUListElement =>
   el("ul", "", ...items.map((item) => el("li", "", item)));
@@ -45,7 +49,7 @@ export function renderStatus(
 // --- What the website says -----------------------------------------------------
 
 function pageDetails(page: ResearchPage, open: boolean): HTMLDetailsElement {
-  const link = el("a", "", page.url.replace(/^https:\/\/(?:www\.)?/, "").replace(/\/$/, ""));
+  const link = el("a", "", shortAddress(page.url));
   link.href = page.url;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
@@ -55,6 +59,7 @@ function pageDetails(page: ResearchPage, open: boolean): HTMLDetailsElement {
     el("summary", "", page.title || page.url),
     el("p", "source-link", link),
   );
+  if (page.description) details.append(el("p", "", page.description));
   if (page.headings.length > 0) details.append(listOf(page.headings));
   if (page.text) details.append(el("p", "source-text", page.text));
   details.open = open;
@@ -66,8 +71,69 @@ export function renderResearch(root: HTMLElement, campaign: Campaign): void {
   root.replaceChildren(
     el("h2", "", "What the website says"),
     el("p", "muted", `${String(count)} ${count === 1 ? "page" : "pages"} read. Open one to check.`),
-    ...campaign.pages.map((page) => pageDetails(page, false)),
+    ...campaign.pages.map((page, index) => pageDetails(page, index === 0 && !campaign.draft)),
   );
+}
+
+// --- What was saved -----------------------------------------------------------
+
+/** Text needed before the server agrees to write a campaign from it. */
+const MIN_TEXT_CHARS = 200;
+
+function downloadLink(campaign: Campaign): HTMLAnchorElement {
+  const { companyName, website, createdAt, pages, draft } = campaign;
+  const data = { companyName, website, savedAt: createdAt, pages, campaign: draft };
+  const link = el("a", "button secondary", "Download the data");
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+  );
+  link.download = `${shortAddress(website).replace(/[^a-z0-9.-]/gi, "-")}.json`;
+  return link;
+}
+
+/** Shown after reading a website, until a campaign is written from it. */
+export function renderSavedWebsite(root: HTMLElement, campaign: Campaign, write: () => void): void {
+  const characters = campaign.pages.reduce((total, page) => total + page.text.length, 0);
+  const actions = el("div", "actions");
+  root.replaceChildren(
+    el("h2", "", campaign.companyName),
+    el(
+      "p",
+      "summary",
+      `The website exists and its data is saved: ${characters.toLocaleString("en")} characters of text.`,
+    ),
+  );
+  if (!campaign.nameFound) {
+    root.append(
+      el(
+        "p",
+        "warning",
+        `“${campaign.companyName}” does not appear on ${shortAddress(campaign.website)}. Check that this is the right website.`,
+      ),
+    );
+  }
+  if (characters >= MIN_TEXT_CHARS) {
+    const button = el("button", "", "Write a campaign from this");
+    button.type = "button";
+    button.addEventListener("click", write);
+    actions.append(button);
+  } else {
+    root.append(
+      el("p", "warning", "The website shows too little text to write a campaign from it."),
+    );
+  }
+  actions.append(downloadLink(campaign));
+  root.append(actions);
+}
+
+export function renderSavedList(root: HTMLElement, saved: SavedWebsite[]): void {
+  const items = saved.map(({ id, name, website }) => {
+    const link = el("a", "", name);
+    link.href = `#${id}`;
+    return el("li", "", link, " ", el("span", "muted", shortAddress(website)));
+  });
+  root.replaceChildren(el("h2", "", "Saved in this browser"), el("ul", "", ...items));
+  root.hidden = saved.length === 0;
 }
 
 // --- The campaign ------------------------------------------------------------
@@ -169,6 +235,7 @@ export function renderCampaign(root: HTMLElement, campaign: Campaign, draft: Cam
       "muted",
       "Before sending, fill the marked fields and add your postal address and a way to unsubscribe.",
     ),
+    el("div", "actions", downloadLink(campaign)),
   );
   root.replaceChildren(...sections);
 }
