@@ -4,7 +4,9 @@
 #   1. the API (frontend Worker -> service binding -> backend -> D1) is healthy,
 #   2. the profile endpoint returns data (schema + seed are in place),
 #   3. the backend has NO public URL,
-#   4. the home page is served with the expected security headers.
+#   4. the home page is served with the expected security headers,
+#   5. the campaign feature is reachable. Nothing is created and the AI is never
+#      called, so this is free and safe on every environment.
 set -euo pipefail
 
 SITE_URL="${1:?usage: smoke-test.sh <site-url>}"
@@ -88,6 +90,31 @@ if [ "$bootstrap" = false ]; then
     fi
   done
   echo "✓ / returns 200 with security headers"
+fi
+
+# 5. Campaigns. An unknown id proves the route and its database table exist.
+if [ "$bootstrap" = false ]; then
+  out="$(fetch "${SITE_URL}/api/campaigns/00000000-0000-4000-8000-000000000000")"
+  if [ "${out##* }" != "404" ] || ! grep -q 'Campaign not found' <<<"${out% *}"; then
+    echo "::error::/api/campaigns is not working: ${out}"
+    exit 1
+  fi
+  echo "✓ /api/campaigns can read its table"
+fi
+
+# The backend is promoted first, so only the frontend may expect its own page.
+if [ "$IS_BACKEND" = false ]; then
+  out="$(fetch "${SITE_URL}/campaign")"
+  if [ "${out##* }" != "200" ] || ! grep -q 'company-form' <<<"$out"; then
+    echo "::error::/campaign did not return the campaign page (HTTP ${out##* })"
+    exit 1
+  fi
+  code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 -X POST -H 'Origin: https://not-our-site.example' "${SITE_URL}/api/campaigns" 2>/dev/null || echo 000)"
+  if [ "$code" != "403" ]; then
+    echo "::error::Another website could create campaigns: expected HTTP 403, got ${code}"
+    exit 1
+  fi
+  echo "✓ /campaign is served and only our own page can create campaigns"
 fi
 
 echo "Smoke test passed."

@@ -1,0 +1,62 @@
+/** Guards the files that decide what gets deployed: wrangler.jsonc and the pages. */
+import { describe, expect, it } from "vitest";
+import { experimental_readRawConfig } from "wrangler";
+import campaignPage from "../campaign.html?raw";
+import profilePage from "../index.html?raw";
+import viteConfig from "../vite.config";
+
+const { rawConfig } = experimental_readRawConfig({ config: "wrangler.jsonc" });
+const environments = Object.entries(rawConfig.env ?? {});
+
+describe("wrangler.jsonc", () => {
+  it("has exactly the three environments", () => {
+    expect(environments.map(([name]) => name).sort()).toEqual(["dev", "release", "uat"]);
+  });
+
+  it.each(environments)("%s talks to its own backend only", (name, config) => {
+    expect(config.vars?.APP_ENV).toBe(name);
+    expect(config.services).toEqual([
+      expect.objectContaining({ binding: "API", service: `profile-api-${name}` }),
+    ]);
+  });
+
+  it.each(environments)("%s limits normal calls, and paid ones more strictly", (_name, config) => {
+    const limits = new Map(config.ratelimits?.map((limit) => [limit.name, limit.simple.limit]));
+    const api = limits.get("API_RATE_LIMITER") ?? 0;
+    const campaign = limits.get("CAMPAIGN_RATE_LIMITER") ?? 0;
+    expect(campaign).toBeGreaterThan(0);
+    expect(campaign).toBeLessThanOrEqual(20);
+    expect(api).toBeGreaterThan(campaign);
+  });
+
+  it("gives every rate limiter its own counter", () => {
+    const ids = [rawConfig, ...environments.map(([, config]) => config)].flatMap(
+      (config) => config.ratelimits?.map((limit) => limit.namespace_id) ?? [],
+    );
+    expect(ids).toHaveLength(8);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("pages", () => {
+  const pages = [
+    ["index.html", profilePage],
+    ["campaign.html", campaignPage],
+  ] as const;
+
+  it("are all part of the build", () => {
+    expect(viteConfig.build?.rolldownOptions?.input).toEqual(pages.map(([name]) => name));
+  });
+
+  // The CSP blocks these in production only, so a mistake would pass `npm run dev`.
+  it.each(pages)("%s has nothing the content security policy would block", (_name, page) => {
+    expect(page).not.toMatch(/<style|\sstyle=|\son[a-z]+=/i);
+    expect(page).not.toMatch(/<script(?![^>]*\ssrc="\/)/i);
+    expect(page).not.toMatch(/(?:src|href)="(?:https?:)?\/\//i);
+  });
+
+  it("keeps the campaign tool out of search engines, and the profile in", () => {
+    expect(campaignPage).toContain('<meta name="robots" content="noindex" />');
+    expect(profilePage).not.toContain("noindex");
+  });
+});

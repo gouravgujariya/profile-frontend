@@ -10,6 +10,7 @@ Vite-built static site served by Workers Static Assets, plus a small Worker that
 
 - `npm run check` — must pass before every PR
 - `npm test` — Worker tests in Node with fake bindings; browser tests in happy-dom
+- `npm run test:e2e` — starts this repo and `../profile-backend` together and drives them in Chrome; run it after any change to `/api`, a page or the proxy
 - `npm run types` — regenerate `worker-configuration.d.ts` after any `wrangler.jsonc` change
 
 ## Rules
@@ -22,5 +23,5 @@ Vite-built static site served by Workers Static Assets, plus a small Worker that
 6. **Types**: use the generated `Env`; no `any`. Browser code is type-checked with `tsconfig.app.json`, Worker code with `tsconfig.json`.
 7. **Promises**: always `await` or `ctx.waitUntil()`; no floating promises in the Worker.
 8. **Logging**: structured JSON via `log()` with `requestId`; no personal data.
-9. **Tests**: every behaviour change has a test.
+9. **Tests**: every behaviour change has a test. If an old test fails, the change broke something that worked: fix the code, or say in the PR why the old behaviour should go.
 10. **Dependencies**: keep the browser bundle tiny; justify any new runtime dependency.
