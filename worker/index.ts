@@ -9,10 +9,10 @@
 import { handleApiRequest } from "./api-proxy";
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-      return handleApiRequest(request, env);
+      return handleApiRequest(request, env, ctx);
     }
     // Not normally reached (assets are matched first), but never fail open.
     return env.ASSETS.fetch(request);

@@ -1,13 +1,16 @@
+import { campaignEvent, capture, pageView } from "./analytics";
 import { log } from "./logger";
 import { withSecurityHeaders } from "./security-headers";
 
 /**
  * Methods the public site may use. The backend enforces its own list too.
- * POST exists only for campaigns, which cost money to create: it must come from
- * our own page and has a stricter rate limit.
+ * A POST must come from our own page. Campaigns cost money to create, so they
+ * also have a stricter rate limit.
  */
 const READ_METHODS: readonly string[] = ["GET", "HEAD"];
 const CAMPAIGN_METHODS: readonly string[] = ["GET", "HEAD", "POST"];
+const EVENT_METHODS: readonly string[] = ["POST"];
+const EVENTS_PATH = "/api/events";
 const CAMPAIGN_PATH = /^\/api\/campaigns(?:\/|$)/;
 const MAX_BODY_CHARS = 4096;
 
@@ -41,11 +44,17 @@ export function rateLimitKey(ip: string | null): string {
  * Forwards an /api/* request to the backend Worker through the private
  * service binding, after method checks and per-client rate limiting.
  */
-export async function handleApiRequest(request: Request, env: Env): Promise<Response> {
+export async function handleApiRequest(
+  request: Request<unknown, IncomingRequestCfProperties>,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
   const requestId = crypto.randomUUID();
   const url = new URL(request.url);
 
-  const methods = CAMPAIGN_PATH.test(url.pathname) ? CAMPAIGN_METHODS : READ_METHODS;
+  const isEvent = url.pathname === EVENTS_PATH;
+  const isCampaign = CAMPAIGN_PATH.test(url.pathname);
+  const methods = isEvent ? EVENT_METHODS : isCampaign ? CAMPAIGN_METHODS : READ_METHODS;
   if (!methods.includes(request.method)) {
     return jsonError(405, "method_not_allowed", "Method not allowed", requestId, {
       Allow: methods.join(", "),
@@ -60,7 +69,7 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
   // Fail open: if the rate limiter itself errors, serve the request rather
   // than take the site down, and log it so it can be investigated.
   try {
-    const limiter = isPost ? env.CAMPAIGN_RATE_LIMITER : env.API_RATE_LIMITER;
+    const limiter = isPost && isCampaign ? env.CAMPAIGN_RATE_LIMITER : env.API_RATE_LIMITER;
     const { success } = await limiter.limit({
       key: rateLimitKey(request.headers.get("CF-Connecting-IP")),
     });
@@ -83,6 +92,16 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
     }
   }
 
+  // Page views stop here: the backend never sees them.
+  if (isEvent) {
+    const view = pageView(body ?? "", url.origin);
+    if (view) ctx.waitUntil(capture(request, env, "$pageview", view));
+    return withSecurityHeaders(
+      new Response(null, { status: 204, headers: { "X-Request-Id": requestId } }),
+    );
+  }
+
+  const startedAt = Date.now();
   const headers = new Headers({ "X-Request-Id": requestId });
   for (const name of FORWARDED_HEADERS) {
     const value = request.headers.get(name);
@@ -108,6 +127,20 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
     return jsonError(502, "bad_gateway", "Service temporarily unavailable", requestId);
   }
 
+  let responseBody: string | ReadableStream | null = backendResponse.body;
+  if (isPost) {
+    const { status } = backendResponse;
+    responseBody = await backendResponse.text();
+    const { event, properties } = campaignEvent(
+      url.pathname,
+      body ?? "",
+      status,
+      responseBody,
+      Date.now() - startedAt,
+    );
+    ctx.waitUntil(capture(request, env, event, properties));
+  }
+
   const responseHeaders = new Headers();
   for (const name of RETURNED_HEADERS) {
     const value = backendResponse.headers.get(name);
@@ -115,7 +148,7 @@ export async function handleApiRequest(request: Request, env: Env): Promise<Resp
   }
   responseHeaders.set("X-Request-Id", requestId);
   return withSecurityHeaders(
-    new Response(backendResponse.body, {
+    new Response(responseBody, {
       status: backendResponse.status,
       headers: responseHeaders,
     }),

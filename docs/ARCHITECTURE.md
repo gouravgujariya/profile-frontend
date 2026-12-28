@@ -23,7 +23,7 @@ flowchart LR
 1. The browser loads `https://profile-web-<env>.gouravgujariya.workers.dev/`. Static Assets serve the HTML/JS/CSS with the headers from `public/_headers` — the Worker code does not run for static files.
 2. The page calls `/api/profile` on the **same origin** (no CORS needed).
 3. `assets.run_worker_first: ["/api/*"]` sends that request to the frontend Worker, which:
-   - allows only `GET`/`HEAD`, plus same-origin JSON `POST` on `/api/campaigns`,
+   - allows only `GET`/`HEAD`, plus same-origin JSON `POST` on `/api/campaigns` and `/api/events` (page views, sent to PostHog and never to the backend),
    - rate-limits per client IP (Workers Rate Limiting binding),
    - strips cookies/authorization and forwards an allow-list of headers plus a fresh `X-Request-Id`,
    - calls the backend through the `API` **service binding**.

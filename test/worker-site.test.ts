@@ -29,6 +29,13 @@ describe("wrangler.jsonc", () => {
     expect(api).toBeGreaterThan(campaign);
   });
 
+  it("sends events to a PostHog cloud region, with the key kept out of the file", () => {
+    for (const [, config] of environments) {
+      expect(config.vars?.POSTHOG_HOST).toMatch(/^https:\/\/(?:us|eu)\.i\.posthog\.com$/);
+      expect(Object.keys(config.vars ?? {})).not.toContain("POSTHOG_KEY");
+    }
+  });
+
   it("gives every rate limiter its own counter", () => {
     const ids = [rawConfig, ...environments.map(([, config]) => config)].flatMap(
       (config) => config.ratelimits?.map((limit) => limit.namespace_id) ?? [],
@@ -53,6 +60,10 @@ describe("pages", () => {
     expect(page).not.toMatch(/<style|\sstyle=|\son[a-z]+=/i);
     expect(page).not.toMatch(/<script(?![^>]*\ssrc="\/)/i);
     expect(page).not.toMatch(/(?:src|href)="(?:https?:)?\/\//i);
+  });
+
+  it.each(pages)("%s reports its page views", (_name, page) => {
+    expect(page).toContain('src="/src/pageview.ts"');
   });
 
   it("keeps the campaign tool out of search engines, and the profile in", () => {
