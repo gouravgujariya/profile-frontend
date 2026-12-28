@@ -80,6 +80,10 @@ npm run dev                   # http://localhost:5173
 
 `npm run test:e2e` needs Chrome and [profile-backend](https://github.com/gouravgujariya/profile-backend) cloned next to this folder with `npm ci` run in it (or set `BACKEND_DIR`). It never uses the internet, Cloudflare or a paid AI call.
 
+## Monitoring
+
+Page views, website reads and campaigns are sent to PostHog by the Worker, without cookies or personal data. Off until a key is set: see [docs/RUNBOOK.md](docs/RUNBOOK.md#monitoring-with-posthog).
+
 ## Changing security headers
 
 Static files: `public/_headers`. Worker (API) responses: `worker/security-headers.ts`. The CSP allows only same-origin scripts/styles — don't add inline `<script>`/`style=` or third-party CDNs without updating the CSP in a reviewed PR.

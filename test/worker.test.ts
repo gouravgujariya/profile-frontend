@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { dailyVisitorId } from "../worker/analytics";
 import { rateLimitKey } from "../worker/api-proxy";
 import worker from "../worker/index";
 
@@ -8,6 +9,7 @@ function makeEnv(
     allow?: boolean;
     allowCampaign?: boolean;
     limiterThrows?: boolean;
+    posthogKey?: string;
     backend?: (req: Request) => Promise<Response>;
   } = {},
 ) {
@@ -34,9 +36,14 @@ function makeEnv(
     API_RATE_LIMITER: { limit },
     CAMPAIGN_RATE_LIMITER: { limit: campaignLimit },
     ASSETS: { fetch: assets },
+    POSTHOG_HOST: "https://us.i.posthog.com",
+    POSTHOG_KEY: options.posthogKey,
   } as unknown as Env;
   return { env, backend, limit, campaignLimit, assets };
 }
+
+/** Work the Worker finishes after it has answered (ctx.waitUntil). */
+const background: Promise<unknown>[] = [];
 
 function call(
   env: Env,
@@ -47,7 +54,10 @@ function call(
     `https://profile-web.example.workers.dev${path}`,
     init,
   );
-  return worker.fetch(request, env);
+  const ctx = {
+    waitUntil: (work: Promise<unknown>) => background.push(work),
+  } as unknown as ExecutionContext;
+  return worker.fetch(request, env, ctx);
 }
 
 describe("API proxy", () => {
@@ -205,6 +215,167 @@ describe("campaign POST", () => {
       body: "{}",
     });
     expect(res.status).toBe(405);
+  });
+});
+
+describe("PostHog events", () => {
+  const ORIGIN = "https://profile-web.example.workers.dev";
+  const VISITOR = { "CF-Connecting-IP": "203.0.113.7", "User-Agent": "Mozilla/5.0 Test" };
+
+  interface SentEvent {
+    api_key: string;
+    event: string;
+    distinct_id: string;
+    properties: Record<string, unknown>;
+  }
+
+  /** Records what would be sent to PostHog. */
+  function fakePostHog(
+    answer: () => Promise<Response> = () => Promise.resolve(new Response("{}")),
+  ) {
+    const sent: { url: string; body: SentEvent }[] = [];
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      sent.push({ url, body: JSON.parse(init.body as string) as SentEvent });
+      return answer();
+    });
+    return sent;
+  }
+  const post = async (env: Env, path: string, body: unknown, headers = {}): Promise<Response> => {
+    const res = await call(env, path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: ORIGIN, ...VISITOR, ...headers },
+      body: JSON.stringify(body),
+    });
+    await Promise.all(background.splice(0));
+    return res;
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("counts a page view without any personal data, and without the backend", async () => {
+    const sent = fakePostHog();
+    const { env, backend, limit, campaignLimit } = makeEnv({ posthogKey: "phc_test" });
+    const res = await post(env, "/api/events", {
+      page: "/campaign",
+      referrer: "https://www.google.com/search?q=private+words",
+    });
+    expect(res.status).toBe(204);
+    expect(backend).not.toHaveBeenCalled();
+    expect(limit).toHaveBeenCalledOnce();
+    expect(campaignLimit).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.url).toBe("https://us.i.posthog.com/i/v0/e/");
+    expect(sent[0]?.body).toMatchObject({
+      api_key: "phc_test",
+      event: "$pageview",
+      properties: {
+        environment: "local",
+        $current_url: `${ORIGIN}/campaign`,
+        $referring_domain: "www.google.com",
+        $process_person_profile: false,
+        $geoip_disable: true,
+      },
+    });
+    expect(JSON.stringify(sent)).not.toMatch(/203\.0\.113|Mozilla|private/);
+  });
+
+  it("reports a website that was read, with its result", async () => {
+    const sent = fakePostHog();
+    const answer = { website: "https://acme.com/", research: { pages: [{}, {}] } };
+    const { env } = makeEnv({
+      posthogKey: "phc_test",
+      backend: () => Promise.resolve(Response.json(answer, { status: 201 })),
+    });
+    const res = await post(env, "/api/campaigns", { website: "acme.com", companyName: "Acme" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual(answer);
+    expect(sent[0]?.body.event).toBe("website_read");
+    expect(sent[0]?.body.properties).toMatchObject({
+      outcome: "ok",
+      status: 201,
+      website: "acme.com",
+      pages: 2,
+    });
+  });
+
+  it("reports why something failed", async () => {
+    const sent = fakePostHog();
+    const { env } = makeEnv({
+      posthogKey: "phc_test",
+      backend: () =>
+        Promise.resolve(Response.json({ error: { code: "ai_not_configured" } }, { status: 503 })),
+    });
+    await post(env, "/api/campaigns/abc/write", {});
+    expect(sent[0]?.body).toMatchObject({
+      event: "campaign_written",
+      properties: { outcome: "ai_not_configured", status: 503, website: null },
+    });
+  });
+
+  it.each([
+    ["no key is set", {}, {}],
+    ["the visitor uses Global Privacy Control", { posthogKey: "phc_test" }, { "Sec-GPC": "1" }],
+    ["the visitor uses Do Not Track", { posthogKey: "phc_test" }, { DNT: "1" }],
+  ])("sends nothing when %s", async (_name, options, headers) => {
+    const sent = fakePostHog();
+    const { env } = makeEnv(options);
+    expect((await post(env, "/api/events", { page: "/" }, headers)).status).toBe(204);
+    expect((await post(env, "/api/campaigns", { website: "a.com" }, headers)).status).toBe(200);
+    expect(sent).toEqual([]);
+  });
+
+  it.each([{ page: "/admin" }, { page: 1 }, "text", null])(
+    "ignores a page view we do not know: %j",
+    async (body) => {
+      const sent = fakePostHog();
+      const { env } = makeEnv({ posthogKey: "phc_test" });
+      expect((await post(env, "/api/events", body)).status).toBe(204);
+      expect(sent).toEqual([]);
+    },
+  );
+
+  it("refuses events from other websites and other methods", async () => {
+    const sent = fakePostHog();
+    const { env } = makeEnv({ posthogKey: "phc_test" });
+    const foreign = await post(
+      env,
+      "/api/events",
+      { page: "/" },
+      { Origin: "https://evil.example" },
+    );
+    expect(foreign.status).toBe(403);
+    expect((await call(env, "/api/events")).status).toBe(405);
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ["is down", () => Promise.reject(new TypeError("offline"))],
+    ["rejects the key", () => Promise.resolve(new Response("", { status: 401 }))],
+  ])("keeps the site working when PostHog %s", async (_name, answer) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    fakePostHog(answer);
+    const { env } = makeEnv({ posthogKey: "phc_test" });
+    const res = await post(env, "/api/campaigns", { website: "acme.com" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ fullName: "Test" });
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0]?.[0])).not.toContain("phc_test");
+  });
+
+  it("recognises a visitor for one day only", async () => {
+    const id = (day: string, ip = "203.0.113.7"): Promise<string> =>
+      dailyVisitorId(
+        new Request(ORIGIN, { headers: { ...VISITOR, "CF-Connecting-IP": ip } }),
+        "phc_test",
+        new Date(day),
+      );
+    const monday = await id("2026-12-28T01:00:00Z");
+    expect(await id("2026-12-28T23:00:00Z")).toBe(monday);
+    expect(await id("2026-12-29T01:00:00Z")).not.toBe(monday);
+    expect(await id("2026-12-28T01:00:00Z", "203.0.113.8")).not.toBe(monday);
+    expect(monday).toMatch(/^[0-9a-f]{32}$/);
   });
 });
 
