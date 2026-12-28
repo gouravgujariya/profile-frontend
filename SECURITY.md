@@ -9,7 +9,7 @@ Please **do not open a public issue**. Use GitHub's private reporting: **Securit
 | Layer        | Control                                                                                                                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Network      | Backend Worker has no public URL; reachable only via the frontend's service binding                                                                                                           |
-| Edge         | Per-IP rate limiting on `/api/*`; only `GET`/`HEAD` accepted                                                                                                                                  |
+| Edge         | Per-IP rate limiting on `/api/*`; only `GET`/`HEAD` accepted, plus same-origin `POST` on `/api/campaigns` with a stricter limit                                                               |
 | Browser      | Strict CSP (`'self'` only, no inline script), HSTS, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy, Permissions-Policy, COOP/CORP                                                        |
 | Application  | Runtime validation of all API data, DOM rendering without `innerHTML` (lint-enforced), prepared SQL statements only, generic error messages                                                   |
 | Data         | D1 constraints (e.g. `https://` links only), append-only migrations, Time Travel point-in-time recovery                                                                                       |

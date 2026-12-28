@@ -6,6 +6,7 @@ import worker from "../worker/index";
 function makeEnv(
   options: {
     allow?: boolean;
+    allowCampaign?: boolean;
     limiterThrows?: boolean;
     backend?: (req: Request) => Promise<Response>;
   } = {},
@@ -25,14 +26,16 @@ function makeEnv(
       ? Promise.reject(new Error("limiter down"))
       : Promise.resolve({ success: options.allow ?? true }),
   );
+  const campaignLimit = vi.fn(() => Promise.resolve({ success: options.allowCampaign ?? true }));
   const assets = vi.fn(() => Promise.resolve(new Response("asset")));
   const env = {
     APP_ENV: "local",
     API: { fetch: backend },
     API_RATE_LIMITER: { limit },
+    CAMPAIGN_RATE_LIMITER: { limit: campaignLimit },
     ASSETS: { fetch: assets },
   } as unknown as Env;
-  return { env, backend, limit, assets };
+  return { env, backend, limit, campaignLimit, assets };
 }
 
 function call(
@@ -146,6 +149,62 @@ describe("API proxy", () => {
     expect(await res.text()).toBe("asset");
     expect(assets).toHaveBeenCalledOnce();
     expect(backend).not.toHaveBeenCalled();
+  });
+});
+
+describe("campaign POST", () => {
+  const ORIGIN = "https://profile-web.example.workers.dev";
+  const post = (env: Env, headers: Record<string, string>, body = '{"companyName":"Acme"}') =>
+    call(env, "/api/campaigns", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body,
+    });
+
+  it("forwards the body from our own page, without cookies", async () => {
+    const { env, backend, limit, campaignLimit } = makeEnv();
+    const res = await post(env, { Origin: ORIGIN, Cookie: "session=secret" });
+    expect(res.status).toBe(200);
+    const forwarded = backend.mock.calls[0]?.[0];
+    expect(forwarded?.method).toBe("POST");
+    expect(await forwarded?.text()).toBe('{"companyName":"Acme"}');
+    expect(forwarded?.headers.get("content-type")).toBe("application/json");
+    expect(forwarded?.headers.get("cookie")).toBeNull();
+    expect(campaignLimit).toHaveBeenCalledOnce();
+    expect(limit).not.toHaveBeenCalled();
+  });
+
+  it.each([{}, { Origin: "https://evil.example" }, { Origin: "null" }])(
+    "refuses a POST that is not from our own page: %j",
+    async (headers) => {
+      const { env, backend } = makeEnv();
+      const res = await post(env, headers);
+      expect(res.status).toBe(403);
+      expect(backend).not.toHaveBeenCalled();
+    },
+  );
+
+  it("has its own, stricter rate limit", async () => {
+    const { env, backend } = makeEnv({ allowCampaign: false });
+    expect((await post(env, { Origin: ORIGIN })).status).toBe(429);
+    expect(backend).not.toHaveBeenCalled();
+    expect((await call(env, "/api/campaigns/abc")).status).toBe(200);
+  });
+
+  it("refuses a large body", async () => {
+    const { env, backend } = makeEnv();
+    expect((await post(env, { Origin: ORIGIN }, "x".repeat(5000))).status).toBe(413);
+    expect(backend).not.toHaveBeenCalled();
+  });
+
+  it("does not open POST on similar paths", async () => {
+    const { env } = makeEnv();
+    const res = await call(env, "/api/campaigns-old", {
+      method: "POST",
+      headers: { Origin: ORIGIN },
+      body: "{}",
+    });
+    expect(res.status).toBe(405);
   });
 });
 

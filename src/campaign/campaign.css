@@ -1,0 +1,377 @@
+:root {
+  --bg: #ffffff;
+  --panel: #f1f5f2;
+  --text: #1d2420;
+  --muted: #59655e;
+  --line: #d3dcd6;
+  --action: #0f7a37;
+  --on-action: #ffffff;
+  --field: #fff0b8;
+  --field-text: #5b4300;
+  --problem: #a33a12;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121714;
+    --panel: #1b231e;
+    --text: #e9efeb;
+    --muted: #a2b0a7;
+    --line: #33403a;
+    --action: #4cc47a;
+    --on-action: #07210f;
+    --field: #4b3c0c;
+    --field-text: #ffe9a3;
+    --problem: #ff9d77;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem 5rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 4.5vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+h3 {
+  margin: 2.25rem 0 0.5rem;
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+p,
+ul {
+  margin: 0 0 0.75rem;
+}
+
+a {
+  color: var(--action);
+  overflow-wrap: anywhere;
+}
+
+.intro {
+  max-width: 38rem;
+  margin: 0.75rem 0 2rem;
+  color: var(--muted);
+  font-size: 1.0625rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Form */
+
+.company-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 1rem;
+  align-items: end;
+}
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: var(--bg);
+}
+
+button {
+  min-height: 3rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--action);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--on-action);
+  background: var(--action);
+  cursor: pointer;
+}
+
+button.secondary {
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
+  color: var(--action);
+  background: transparent;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+:is(button, input, a, summary):focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+
+/* Status */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  margin-top: 1.5rem;
+}
+
+.status p {
+  margin: 0;
+}
+
+.status[data-kind="problem"] p {
+  color: var(--problem);
+}
+
+.status[data-kind="working"]::before {
+  content: "";
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 3px solid var(--line);
+  border-top-color: var(--action);
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Result: the source on the left, what was made of it on the right */
+
+.result {
+  display: grid;
+  grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
+  margin-top: 2.5rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.research h2 {
+  font-size: 1.125rem;
+}
+
+.research details {
+  border-top: 1px solid var(--line);
+}
+
+.research summary {
+  padding: 0.75rem 0;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.research ul {
+  padding-left: 1.125rem;
+}
+
+.source-link,
+.research li {
+  font-size: 0.9375rem;
+}
+
+.source-text {
+  max-height: 20rem;
+  overflow: auto;
+  padding: 0.75rem;
+  font-size: 0.9375rem;
+  white-space: pre-line;
+  background: var(--panel);
+}
+
+.campaign > p,
+.campaign li {
+  max-width: 42rem;
+}
+
+.summary {
+  font-size: 1.0625rem;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.4rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+}
+
+/* Emails: laid out along the days they go out */
+
+.emails {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.email {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 1rem;
+  position: relative;
+  padding-bottom: 1.5rem;
+}
+
+.email:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 2rem;
+  bottom: -0.25rem;
+  left: 1.25rem;
+  border-left: 2px solid var(--line);
+}
+
+.day {
+  margin: 0;
+  font-weight: 700;
+  color: var(--action);
+}
+
+.email article {
+  padding: 1.125rem 1.25rem 1.25rem;
+  background: var(--panel);
+  border-radius: 6px;
+}
+
+.email h4 {
+  margin: 0 0 0.625rem;
+  font-size: 1rem;
+}
+
+.email h4.same-thread {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.email-body {
+  margin-bottom: 1rem;
+  white-space: pre-line;
+}
+
+mark {
+  padding: 0 0.3em;
+  border-radius: 3px;
+  color: var(--field-text);
+  background: var(--field);
+}
+
+.to-confirm {
+  margin: 1rem 0 1.5rem;
+  padding: 1.125rem 1.25rem 0.5rem;
+  border: 1px solid var(--field-text);
+  border-radius: 6px;
+}
+
+.to-confirm h3 {
+  margin-top: 0;
+}
+
+.env-badge {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: #6c5ce7;
+}
+
+@media (max-width: 52rem) {
+  .company-form,
+  .result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On a phone the campaign comes first and its source after it. */
+  .campaign {
+    order: -1;
+  }
+
+  .campaign:empty {
+    display: none;
+  }
+}
+
+@media (max-width: 34rem) {
+  .email,
+  dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  dd {
+    margin-bottom: 0.5rem;
+  }
+
+  .email:not(:last-child)::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status[data-kind="working"]::before {
+    animation-duration: 4s;
+  }
+}
