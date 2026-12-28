@@ -1,0 +1,6 @@
+{
+  // End-to-end tests: they run in Node and drive a browser.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2024", "DOM"], "types": ["node"] },
+  "include": ["e2e/**/*.ts", "vitest.e2e.config.ts"]
+}

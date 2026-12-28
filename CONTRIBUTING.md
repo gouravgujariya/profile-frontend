@@ -25,13 +25,14 @@ Merge feature PRs into `dev` with **Squash and merge**. Promotion PRs (`dev → 
 
 ## What runs on your PR
 
-| Check                 | What it does                                                                                                                        | Blocks merge                                      |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| **Promotion guard**   | Only allows feature → dev → uat → release (or hotfix/* → release), from branches of this repo                                       | Yes                                               |
-| **CI**                | Prettier, ESLint (strict, type-aware), TypeScript, tests, wrangler build for all envs, `npm audit`                                  | Yes                                               |
-| **CodeQL**            | Security static analysis of code and workflows (the scan must complete; review any alerts it raises under Security → Code scanning) | Yes                                               |
-| **Dependency Review** | Blocks vulnerable / disallowed-licence dependencies                                                                                 | Yes                                               |
-| **AI Review**         | Security, code-quality and architecture reviewer agents comment on the diff (PRs into `dev` and hotfixes)                           | No (advisory) — address or reply to every comment |
+| Check                 | What it does                                                                                                                                                  | Blocks merge                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **Promotion guard**   | Only allows feature → dev → uat → release (or hotfix/* → release), from branches of this repo                                                                 | Yes                                               |
+| **CI**                | Prettier, ESLint (strict, type-aware), TypeScript, tests, wrangler build for all envs, `npm audit`                                                            | Yes                                               |
+| **End-to-end**        | Starts the frontend and backend together (this branch + the other repo's target branch) and uses the site in a real Chrome. The internet and the AI are faked | Yes, once added to the branch rules               |
+| **CodeQL**            | Security static analysis of code and workflows (the scan must complete; review any alerts it raises under Security → Code scanning)                           | Yes                                               |
+| **Dependency Review** | Blocks vulnerable / disallowed-licence dependencies                                                                                                           | Yes                                               |
+| **AI Review**         | Security, code-quality and architecture reviewer agents comment on the diff (PRs into `dev` and hotfixes)                                                     | No (advisory) — address or reply to every comment |
 
 ## Definition of done
 

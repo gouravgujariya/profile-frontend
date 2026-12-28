@@ -59,3 +59,44 @@ jobs:
 
       - name: Dependency audit (production deps, high+)
         run: npm audit --omit=dev --audit-level=high
+
+  # Runs the frontend and the backend together, in both repos: this branch plus
+  # the other repo as it is on the target branch. That is the pair that will be
+  # live after the merge, so a change that breaks the other side fails here.
+  e2e:
+    name: End-to-end (frontend + backend together)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      WRANGLER_HIDE_BANNER: "true"
+    steps:
+      - name: Check out this repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ${{ github.event.repository.name }}
+          persist-credentials: false
+
+      - name: Check out the other repo (public, target branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/${{ github.event.repository.name == 'profile-backend' && 'profile-frontend' || 'profile-backend' }}
+          ref: ${{ github.base_ref || github.ref_name }}
+          path: ${{ github.event.repository.name == 'profile-backend' && 'profile-frontend' || 'profile-backend' }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: profile-frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+
+      - run: npm ci --ignore-scripts
+        working-directory: profile-backend
+
+      - run: npm ci --ignore-scripts
+        working-directory: profile-frontend
+
+      # --if-present: uat and release get the suite with their next promotion.
+      - run: npm run test:e2e --if-present
+        working-directory: profile-frontend

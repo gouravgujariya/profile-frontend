@@ -9,7 +9,7 @@ export default tseslint.config(
   {
     languageOptions: {
       parserOptions: {
-        project: ["./tsconfig.json", "./tsconfig.app.json"],
+        project: ["./tsconfig.json", "./tsconfig.app.json", "./tsconfig.e2e.json"],
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -33,7 +33,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["test/**/*.ts"],
+    files: ["test/**/*.ts", "e2e/**/*.ts"],
     rules: {
       // Tests build fake bindings; a narrow cast to Env is acceptable there.
       "@typescript-eslint/no-unsafe-type-assertion": "off",
