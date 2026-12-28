@@ -1,12 +1,20 @@
 /**
- * Campaign page: company + website → read the site → write the campaign.
- * The campaign id is kept in the URL (#id), so a refresh or a shared link
- * opens the same campaign without paying for it again.
+ * Website page: check and read a website → save it → optionally write a
+ * campaign from it. The id is kept in the URL (#id), so a refresh or a shared
+ * link opens the same data without reading or paying for it again.
  */
 import { fetchHealth } from "../api";
 import { renderEnvBadge } from "../render";
 import { ApiError, createCampaign, fetchCampaign, writeCampaign, type Campaign } from "./api";
-import { renderCampaign, renderResearch, renderStatus, type StatusAction } from "./render";
+import {
+  renderCampaign,
+  renderResearch,
+  renderSavedList,
+  renderSavedWebsite,
+  renderStatus,
+  type StatusAction,
+} from "./render";
+import { loadSaved, remember } from "./saved";
 
 const POLL_MS = 3000;
 const MAX_POLLS = 50;
@@ -22,6 +30,7 @@ const submit = form.querySelector("button");
 const status = byId("status");
 const result = byId("result");
 const campaignRoot = byId("campaign");
+const savedRoot = byId("saved");
 
 const working = (message: string): void => {
   renderStatus(status, "working", message);
@@ -44,14 +53,13 @@ async function run<T>(task: () => Promise<T>, retry?: StatusAction): Promise<T |
 }
 
 function show(campaign: Campaign): void {
-  history.replaceState(null, "", `#${campaign.id}`);
+  const { id, companyName: name, website } = campaign;
+  history.replaceState(null, "", `#${id}`);
   renderResearch(byId("research"), campaign);
-  if (campaign.draft) {
-    renderCampaign(campaignRoot, campaign, campaign.draft);
-    status.hidden = true;
-  } else {
-    campaignRoot.replaceChildren();
-  }
+  if (campaign.draft) renderCampaign(campaignRoot, campaign, campaign.draft);
+  else renderSavedWebsite(campaignRoot, campaign, () => void write(id));
+  renderSavedList(savedRoot, remember({ id, name, website }));
+  status.hidden = true;
   result.hidden = false;
 }
 
@@ -85,30 +93,20 @@ function write(id: string): Promise<void> {
   }, writeAction(id));
 }
 
-async function start(companyName: string, website: string): Promise<void> {
-  const campaign = await run(async () => {
+function start(website: string, companyName: string): Promise<void> {
+  return run(async () => {
     result.hidden = true;
-    working(`Reading ${website}`);
-    const created = await createCampaign(companyName, website);
-    show(created);
-    return created;
+    working(`Checking and reading ${website}`);
+    show(await createCampaign(companyName, website));
   });
-  if (!campaign) return;
-  if (campaign.nameFound) await write(campaign.id);
-  else {
-    problem(
-      `“${companyName}” does not appear on ${website}. Check that this is the right website.`,
-      { ...writeAction(campaign.id), label: "It is right, write the campaign" },
-    );
-  }
 }
 
-/** Opens the campaign named in the URL, if there is one. */
+/** Opens the website or campaign named in the URL, if there is one. */
 function openFromUrl(): Promise<void> {
   const id = location.hash.slice(1);
   if (!id) return Promise.resolve();
   return run(async () => {
-    working("Opening the campaign");
+    working("Opening the saved website");
     let campaign = await fetchCampaign(id);
     show(campaign);
     if (campaign.status === "writing") {
@@ -116,10 +114,9 @@ function openFromUrl(): Promise<void> {
       campaign = await waitForDraft(id);
       show(campaign);
     }
-    if (!campaign.draft) problem("The campaign is not written yet.", writeAction(id));
     const fields = form.elements;
-    (fields.namedItem("companyName") as HTMLInputElement).value = campaign.companyName;
     (fields.namedItem("website") as HTMLInputElement).value = campaign.website;
+    (fields.namedItem("companyName") as HTMLInputElement).value = campaign.companyName;
   });
 }
 
@@ -130,7 +127,7 @@ form.addEventListener("submit", (event) => {
     const value = data.get(name);
     return typeof value === "string" ? value.trim() : "";
   };
-  void start(field("companyName"), field("website"));
+  void start(field("website"), field("companyName"));
 });
 window.addEventListener("hashchange", () => void openFromUrl());
 
@@ -139,4 +136,5 @@ fetchHealth()
     renderEnvBadge(byId("env-badge"), health?.env ?? null);
   })
   .catch(() => undefined);
+renderSavedList(savedRoot, loadSaved());
 void openFromUrl();

@@ -6,6 +6,7 @@
 export interface ResearchPage {
   url: string;
   title: string;
+  description: string;
   headings: string[];
   text: string;
 }
@@ -33,6 +34,7 @@ export interface Campaign {
   nameFound: boolean;
   pages: ResearchPage[];
   draft: CampaignDraft | null;
+  createdAt: string;
 }
 
 /** A failure with a message that can be shown to the visitor. */
@@ -101,10 +103,12 @@ export function parseCampaign(data: unknown): Campaign | null {
       .map((page) => ({
         url: text(page.url),
         title: text(page.title),
+        description: text(page.description),
         headings: texts(page.headings),
         text: text(page.text),
       })),
     draft: parseDraft(data.draft),
+    createdAt: text(data.createdAt),
   };
 }
 

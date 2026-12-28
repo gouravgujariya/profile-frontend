@@ -19,6 +19,12 @@ const WEBSITES: Record<string, string> = {
   "https://brightchair.com/about": page("About Brightchair", "<h1>We started in Pune</h1>"),
 };
 
+/** What a real browser would show for the website that needs JavaScript. */
+const APP_SHELL = `<html><head><title>Kiteboard</title></head><body><div id="root"></div></body></html>`;
+const APP_RENDERED = `<html><head><title>Kiteboard</title></head><body><h1>Plan together</h1>
+  <p>${"Kiteboard is a shared whiteboard for remote product teams. ".repeat(5)}</p></body></html>`;
+WEBSITES["https://kiteboard.com/"] = APP_SHELL;
+
 const DRAFT = {
   company: {
     summary: "Brightchair refills cancelled dental slots.",
@@ -69,6 +75,18 @@ export async function startFakeInternet(): Promise<FakeInternet> {
             content: [{ type: "text", text: JSON.stringify(DRAFT) }],
           }),
         );
+        return;
+      }
+      if (url.startsWith("https://cloudflare-dns.com/dns-query")) {
+        const NO_SUCH_DOMAIN = 3;
+        const exists = !url.includes("no-such-website");
+        response.writeHead(200, { "Content-Type": "application/dns-json" });
+        response.end(JSON.stringify({ Status: exists ? 0 : NO_SUCH_DOMAIN }));
+        return;
+      }
+      if (request.headers["x-browser"]) {
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ success: true, result: APP_RENDERED }));
         return;
       }
       const website = WEBSITES[url];
