@@ -80,24 +80,29 @@ If production is down and you cannot wait: roll back first (above), then follow 
 
 The Worker sends these events; the browser loads nothing from PostHog and gets no cookie.
 
-| Event              | When                        | Useful properties                                                                 |
-| ------------------ | --------------------------- | --------------------------------------------------------------------------------- |
-| `$pageview`        | A page is opened            | `$pathname`, `$referring_domain`, `$geoip_country_code`                           |
-| `website_read`     | Someone reads a website     | `outcome` (`ok` or the error code), `website` (host name), `pages`, `duration_ms` |
-| `campaign_written` | Someone asks for a campaign | `outcome`, `duration_ms`                                                          |
+| Event              | When                           | Useful properties                                                                 |
+| ------------------ | ------------------------------ | --------------------------------------------------------------------------------- |
+| `$pageview`        | A page is opened               | `$pathname`, `$referring_domain`, `$geoip_country_code`                           |
+| `website_read`     | Someone reads a website        | `outcome` (`ok` or the error code), `website` (host name), `pages`, `duration_ms` |
+| `campaign_written` | Someone asks for a campaign    | `outcome`, `duration_ms`                                                          |
+| `waitlist_joined`  | Someone signs up on `/pricing` | `outcome`, `plan` (never the email address)                                       |
 
-Every event has `environment` (dev / uat / release): filter on it. No IP address, user agent, company name or saved text is sent. A visitor's id changes every day, so "unique users" is correct per day but adds up over longer periods. Visitors with Do Not Track or Global Privacy Control are not counted.
+Every event has `environment` (dev / uat / release): filter on it. No IP address, user agent, email address, company name or saved text is sent. A visitor's id changes every day, so "unique users" is correct per day but adds up over longer periods. Visitors with Do Not Track or Global Privacy Control are not counted.
 
 - **Switch it on:** copy the project API key (`phc_…`) from PostHog → Project settings, then `npx wrangler secret put POSTHOG_KEY --env <env>`. **Off:** `npx wrangler secret delete POSTHOG_KEY --env <env>`.
-- **EU project:** change `POSTHOG_HOST` in `wrangler.jsonc` to `https://eu.i.posthog.com`.
+- **Region:** `POSTHOG_HOST` in `wrangler.jsonc` is the EU, where the project is. A US project needs `https://us.i.posthog.com`.
 - **No events arrive:** search the Worker logs for `analytics_rejected` (wrong key or region) or `analytics_failed`.
 
 ### What the servers log (logs)
 
 Cloudflare can send the logs of both Workers to PostHog Logs without code. In this order, because a deploy may fail when the destination does not exist yet:
 
-1. Cloudflare dashboard → Observability → Destinations → Add destination: name `posthog-logs`, type Logs, endpoint `https://us.i.posthog.com/i/v1/logs` (EU: `eu.`), header `Authorization` = `Bearer <project API key>`. See [Cloudflare's guide](https://developers.cloudflare.com/observability/export/opentelemetry/posthog/).
+1. Cloudflare dashboard → Observability → Destinations → Add destination: name `posthog-logs`, type Logs, endpoint `https://eu.i.posthog.com/i/v1/logs`, header `Authorization` = `Bearer <project API key>`. See [Cloudflare's guide](https://developers.cloudflare.com/observability/export/opentelemetry/posthog/).
 2. In `wrangler.jsonc` of each repo, add `"destinations": ["posthog-logs"]` to `observability.logs`, and deploy.
+
+## Pricing and sign-ups
+
+`/pricing` takes no money: choosing a plan only saves an email address. The list, how to read it and how to remove someone are in the backend's [runbook](https://github.com/gouravgujariya/profile-backend/blob/dev/docs/RUNBOOK.md#waitlist). When a plan opens, change `pricing.html` and the "What works today" part of `about.html`.
 
 ## Dependabot PRs that bump `wrangler`
 

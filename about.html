@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Enter your company’s website and get a cold email campaign based on what it says"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>About: your website, turned into a cold email campaign</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/base.css" />
+    <link rel="stylesheet" href="/src/pages.css" />
+    <script type="module" src="/src/env-badge.ts"></script>
+    <script type="module" src="/src/pageview.ts"></script>
+  </head>
+  <body>
+    <div id="env-badge" class="env-badge" hidden></div>
+    <header class="site-header">
+      <a href="/">Gourav Gujariya</a>
+      <nav aria-label="Main">
+        <a href="/campaign">Read a website</a>
+        <a href="/about" aria-current="page">About</a>
+        <a href="/pricing">Pricing</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Your website already says what to write in a cold email</h1>
+      <p class="intro">
+        Enter your company’s website, or a client’s. This tool reads the main pages, saves what they
+        say and turns that into a short email campaign for you to check and send.
+      </p>
+      <p class="actions">
+        <a class="button" href="/campaign">Read a website</a>
+        <a class="button secondary" href="/pricing">See pricing</a>
+      </p>
+
+      <section class="example" aria-labelledby="example-title">
+        <h2 id="example-title">From a page to an email</h2>
+        <p class="muted">An example with a made-up company that sells software to dentists.</p>
+        <div class="example-parts">
+          <figure>
+            <figcaption>The website says</figcaption>
+            <blockquote>
+              <p>
+                Brightchair is scheduling software for dental clinics. When a patient cancels, it
+                <b>offers the slot to your waiting list</b> by WhatsApp and SMS.
+              </p>
+            </blockquote>
+          </figure>
+          <figure>
+            <figcaption>The email says</figcaption>
+            <blockquote>
+              <p><strong>cancelled this morning</strong></p>
+              <p>Hi <mark>first_name</mark>,</p>
+              <p>
+                When someone cancels at ten, the eleven o’clock chair often stays empty. Brightchair
+                <b>offers that slot to your waiting list</b> by WhatsApp and SMS, so reception
+                doesn’t have to start calling.
+              </p>
+              <p>Worth a look?</p>
+            </blockquote>
+          </figure>
+          <figure>
+            <figcaption>The website doesn’t say, so it asks you</figcaption>
+            <blockquote><p>What does Brightchair cost?</p></blockquote>
+          </figure>
+        </div>
+      </section>
+
+      <section id="how-it-works" class="reading">
+        <h2>How it works</h2>
+        <ol>
+          <li>
+            <strong>It checks that the website exists.</strong> If the address is wrong, you know
+            straight away.
+          </li>
+          <li>
+            <strong>It reads the main pages.</strong> That is the home page and up to five more,
+            such as About and Pricing.
+          </li>
+          <li>
+            <strong>It saves what they say.</strong> Check the text, download it or come back to it
+            later.
+          </li>
+          <li>
+            <strong>It writes the campaign.</strong> You get who to contact, what to offer them and
+            three emails.
+          </li>
+        </ol>
+      </section>
+
+      <section class="reading">
+        <h2>What it leaves to you</h2>
+        <ul>
+          <li>It never sends an email. You check each one, copy it and send it yourself.</li>
+          <li>It doesn’t get around websites that refuse to be read. It tells you instead.</li>
+          <li>
+            Every saved website has its own private link. Anyone you give that link to can open it,
+            so share it with care.
+          </li>
+        </ul>
+      </section>
+
+      <section class="reading">
+        <h2>What works today</h2>
+        <p>
+          Reading and saving a website works now, for free and without an account. Writing the
+          campaign is still being tested, and the plans aren’t open yet.
+          <a href="/pricing">Choose a plan</a> to hear first when they are.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

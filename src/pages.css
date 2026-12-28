@@ -1,0 +1,158 @@
+/* About */
+
+section {
+  margin-top: 4rem;
+}
+
+.reading {
+  max-width: 42rem;
+}
+
+.reading li {
+  margin-bottom: 0.75rem;
+  padding-left: 0.35rem;
+}
+
+.reading :is(ol, ul) {
+  padding-left: 1.35rem;
+}
+
+.reading ::marker {
+  font-weight: 700;
+  color: var(--action);
+}
+
+/* The same fact is underlined in the website and in the email made from it. */
+
+.example-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 1.5rem 3rem;
+  margin-top: 1.5rem;
+}
+
+figure {
+  margin: 0;
+}
+
+figure:nth-child(2) {
+  grid-row: span 2;
+}
+
+figcaption {
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+
+blockquote {
+  margin: 0;
+  padding: 1.125rem 1.25rem 0.5rem;
+  background: var(--panel);
+}
+
+figure:nth-child(2) blockquote {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+blockquote b {
+  font-weight: inherit;
+  text-decoration: underline 3px var(--action);
+  text-underline-offset: 0.25em;
+  text-decoration-skip-ink: none;
+}
+
+/* Pricing: a price list, one line per plan */
+
+.plans {
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.plans li {
+  display: grid;
+  grid-template: "price name choose" auto "price limits choose" auto / 14rem minmax(0, 1fr) auto;
+  gap: 0 2rem;
+  align-items: center;
+  padding: 2rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.plans li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.plans h2 {
+  grid-area: name;
+  align-self: end;
+  margin: 0;
+}
+
+.plans button {
+  grid-area: choose;
+  min-width: 10rem;
+}
+
+.price {
+  grid-area: price;
+  margin: 0;
+  color: var(--muted);
+}
+
+.price strong {
+  margin-right: 0.2rem;
+  font-size: 4rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--text);
+}
+
+.limits {
+  grid-area: limits;
+  align-self: start;
+  max-width: 36rem;
+  margin: 0;
+}
+
+dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 1.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--bg);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+dialog .muted {
+  margin: 1.25rem 0 0;
+  font-size: 0.9375rem;
+}
+
+dialog .warning {
+  margin: 0.5rem 0 0;
+}
+
+@media (max-width: 52rem) {
+  .example-parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plans li {
+    grid-template: "name price" auto "limits limits" auto "choose choose" auto / minmax(0, 1fr) auto;
+    gap: 0.75rem 1rem;
+  }
+
+  .plans h2 {
+    align-self: center;
+  }
+
+  .price strong {
+    font-size: 2.5rem;
+  }
+}

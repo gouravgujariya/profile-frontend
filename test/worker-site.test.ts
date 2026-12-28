@@ -1,8 +1,10 @@
 /** Guards the files that decide what gets deployed: wrangler.jsonc and the pages. */
 import { describe, expect, it } from "vitest";
 import { experimental_readRawConfig } from "wrangler";
+import aboutPage from "../about.html?raw";
 import campaignPage from "../campaign.html?raw";
 import profilePage from "../index.html?raw";
+import pricingPage from "../pricing.html?raw";
 import viteConfig from "../vite.config";
 
 const { rawConfig } = experimental_readRawConfig({ config: "wrangler.jsonc" });
@@ -49,6 +51,8 @@ describe("pages", () => {
   const pages = [
     ["index.html", profilePage],
     ["campaign.html", campaignPage],
+    ["about.html", aboutPage],
+    ["pricing.html", pricingPage],
   ] as const;
 
   it("are all part of the build", () => {
@@ -66,8 +70,22 @@ describe("pages", () => {
     expect(page).toContain('src="/src/pageview.ts"');
   });
 
-  it("keeps the campaign tool out of search engines, and the profile in", () => {
-    expect(campaignPage).toContain('<meta name="robots" content="noindex" />');
-    expect(profilePage).not.toContain("noindex");
+  it("keeps the campaign tool out of search engines, and the other pages in", () => {
+    const hidden = pages.filter(([, page]) => page.includes('content="noindex"'));
+    expect(hidden.map(([name]) => name)).toEqual(["campaign.html"]);
+  });
+
+  it("have the same menu, with the current page marked", () => {
+    const menu = (page: string): string => /<header[^]*<\/header>/.exec(page)?.[0] ?? "";
+    const current = ' aria-current="page"';
+    for (const [path, page] of [
+      ["/campaign", campaignPage],
+      ["/about", aboutPage],
+      ["/pricing", pricingPage],
+    ] as const) {
+      expect(menu(page)).toContain(`href="${path}"${current}`);
+      expect(menu(page).replace(current, "")).toBe(menu(aboutPage).replace(current, ""));
+    }
+    expect(profilePage).toContain('href="/about"');
   });
 });

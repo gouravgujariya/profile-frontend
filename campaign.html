@@ -11,12 +11,21 @@
     <meta name="robots" content="noindex" />
     <title>Read any company website</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/base.css" />
     <link rel="stylesheet" href="/src/campaign/campaign.css" />
     <script type="module" src="/src/campaign/main.ts"></script>
     <script type="module" src="/src/pageview.ts"></script>
   </head>
   <body>
     <div id="env-badge" class="env-badge" hidden></div>
+    <header class="site-header">
+      <a href="/">Gourav Gujariya</a>
+      <nav aria-label="Main">
+        <a href="/campaign" aria-current="page">Read a website</a>
+        <a href="/about">About</a>
+        <a href="/pricing">Pricing</a>
+      </nav>
+    </header>
     <main>
       <h1>Read any company website</h1>
       <p class="intro">

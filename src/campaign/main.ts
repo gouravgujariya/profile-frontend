@@ -3,9 +3,9 @@
  * campaign from it. The id is kept in the URL (#id), so a refresh or a shared
  * link opens the same data without reading or paying for it again.
  */
-import { fetchHealth } from "../api";
-import { renderEnvBadge } from "../render";
-import { ApiError, createCampaign, fetchCampaign, writeCampaign, type Campaign } from "./api";
+import "../env-badge";
+import { ApiError } from "../http";
+import { createCampaign, fetchCampaign, writeCampaign, type Campaign } from "./api";
 import {
   renderCampaign,
   renderResearch,
@@ -131,10 +131,5 @@ form.addEventListener("submit", (event) => {
 });
 window.addEventListener("hashchange", () => void openFromUrl());
 
-fetchHealth()
-  .then((health) => {
-    renderEnvBadge(byId("env-badge"), health?.env ?? null);
-  })
-  .catch(() => undefined);
 renderSavedList(savedRoot, loadSaved());
 void openFromUrl();

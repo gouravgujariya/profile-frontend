@@ -28,7 +28,9 @@ function makeEnv(
       ? Promise.reject(new Error("limiter down"))
       : Promise.resolve({ success: options.allow ?? true }),
   );
-  const campaignLimit = vi.fn(() => Promise.resolve({ success: options.allowCampaign ?? true }));
+  const campaignLimit = vi.fn<(options: { key: string }) => Promise<{ success: boolean }>>(() =>
+    Promise.resolve({ success: options.allowCampaign ?? true }),
+  );
   const assets = vi.fn(() => Promise.resolve(new Response("asset")));
   const env = {
     APP_ENV: "local",
@@ -218,6 +220,34 @@ describe("campaign POST", () => {
   });
 });
 
+describe("waitlist POST", () => {
+  const ORIGIN = "https://profile-web.example.workers.dev";
+  const join = (env: Env, origin = ORIGIN) =>
+    call(env, "/api/waitlist", {
+      method: "POST",
+      headers: { Origin: origin, "CF-Connecting-IP": "203.0.113.9" },
+      body: '{"email":"asha@acme.com","plan":"free"}',
+    });
+
+  it("is forwarded, with a strict limit that is counted apart from campaigns", async () => {
+    const { env, backend, limit, campaignLimit } = makeEnv();
+    expect((await join(env)).status).toBe(200);
+    expect(await backend.mock.calls[0]?.[0].text()).toContain("asha@acme.com");
+    expect(campaignLimit).toHaveBeenCalledWith({ key: "waitlist:ip4:203.0.113.9" });
+    expect(limit).not.toHaveBeenCalled();
+    expect((await join(makeEnv({ allowCampaign: false }).env)).status).toBe(429);
+  });
+
+  it("is refused from other websites, and can't be read", async () => {
+    const { env, backend } = makeEnv();
+    expect((await join(env, "https://evil.example")).status).toBe(403);
+    const read = await call(env, "/api/waitlist");
+    expect(read.status).toBe(405);
+    expect(read.headers.get("allow")).toBe("POST");
+    expect(backend).not.toHaveBeenCalled();
+  });
+});
+
 describe("PostHog events", () => {
   const ORIGIN = "https://profile-web.example.workers.dev";
   const VISITOR = { "CF-Connecting-IP": "203.0.113.7", "User-Agent": "Mozilla/5.0 Test" };
@@ -312,6 +342,27 @@ describe("PostHog events", () => {
       event: "campaign_written",
       properties: { outcome: "ai_not_configured", status: 503, website: null },
     });
+  });
+
+  it.each([
+    [201, { plan: "pro" }, { outcome: "ok", plan: "pro" }],
+    [400, { error: { code: "invalid_email" } }, { outcome: "invalid_email", plan: null }],
+  ])("reports a sign-up (%i) without the email address", async (status, answer, expected) => {
+    const sent = fakePostHog();
+    const { env } = makeEnv({
+      posthogKey: "phc_test",
+      backend: () => Promise.resolve(Response.json(answer, { status })),
+    });
+    // Whatever is in the request stays out, even an address in the wrong field.
+    await post(env, "/api/waitlist", { email: "asha@acme.com", plan: "asha@acme.com" });
+    expect(sent[0]?.body).toMatchObject({ event: "waitlist_joined", properties: expected });
+    expect(JSON.stringify(sent)).not.toMatch(/asha|acme/);
+  });
+
+  it.each(["/", "/campaign", "/about", "/pricing"])("counts visits to %s", async (page) => {
+    const sent = fakePostHog();
+    await post(makeEnv({ posthogKey: "phc_test" }).env, "/api/events", { page });
+    expect(sent[0]?.body.properties.$pathname).toBe(page);
   });
 
   it.each([

@@ -36,7 +36,7 @@
     "traces": { "enabled": true, "head_sampling_rate": 0.1 },
   },
   // PostHog region: https://us.i.posthog.com or https://eu.i.posthog.com.
-  "vars": { "APP_ENV": "local", "POSTHOG_HOST": "https://us.i.posthog.com" },
+  "vars": { "APP_ENV": "local", "POSTHOG_HOST": "https://eu.i.posthog.com" },
   // Declared for the local env only, so the generated type is optional and an
   // environment without a key still deploys; it just sends no events. Set it with
   // `wrangler secret put POSTHOG_KEY --env <env>` (see docs/RUNBOOK.md).
@@ -60,7 +60,7 @@
       "name": "profile-web-dev",
       "workers_dev": true,
       "preview_urls": false,
-      "vars": { "APP_ENV": "dev", "POSTHOG_HOST": "https://us.i.posthog.com" },
+      "vars": { "APP_ENV": "dev", "POSTHOG_HOST": "https://eu.i.posthog.com" },
       "services": [{ "binding": "API", "service": "profile-api-dev" }],
       "ratelimits": [
         {
@@ -79,7 +79,7 @@
       "name": "profile-web-uat",
       "workers_dev": true,
       "preview_urls": false,
-      "vars": { "APP_ENV": "uat", "POSTHOG_HOST": "https://us.i.posthog.com" },
+      "vars": { "APP_ENV": "uat", "POSTHOG_HOST": "https://eu.i.posthog.com" },
       "services": [{ "binding": "API", "service": "profile-api-uat" }],
       "ratelimits": [
         {
@@ -98,7 +98,7 @@
       "name": "profile-web-release",
       "workers_dev": true,
       "preview_urls": false,
-      "vars": { "APP_ENV": "release", "POSTHOG_HOST": "https://us.i.posthog.com" },
+      "vars": { "APP_ENV": "release", "POSTHOG_HOST": "https://eu.i.posthog.com" },
       "observability": {
         "enabled": true,
         "logs": { "enabled": true, "head_sampling_rate": 1 },

@@ -10,7 +10,7 @@ import { log } from "./logger";
 
 const TIMEOUT_MS = 5_000;
 /** Pages the browser may report; anything else is ignored. */
-const PAGES = new Set(["/", "/campaign"]);
+const PAGES = new Set(["/", "/campaign", "/about", "/pricing"]);
 
 type Properties = Record<string, string | number | boolean | null>;
 
@@ -92,19 +92,43 @@ export function campaignEvent(
   durationMs: number,
 ): { event: string; properties: Properties } {
   const answer = parseRecord(responseBody);
-  const error = isRecord(answer?.error) ? answer.error.code : null;
   const research = isRecord(answer?.research) ? answer.research : {};
   const website = answer?.website ?? parseRecord(requestBody)?.website;
   return {
     event: path.endsWith("/write") ? "campaign_written" : "website_read",
     properties: {
-      outcome: status < 400 ? "ok" : typeof error === "string" ? error : "unknown",
+      outcome: outcome(status, answer),
       status,
       duration_ms: durationMs,
       website: typeof website === "string" ? hostname(website) : null,
       pages: Array.isArray(research.pages) ? research.pages.length : 0,
     },
   };
+}
+
+/**
+ * Describes a sign-up for a plan. The plan is taken from the API's answer and the
+ * request is not even looked at, because it holds the visitor's email address.
+ */
+export function waitlistEvent(
+  status: number,
+  responseBody: string,
+): { event: string; properties: Properties } {
+  const answer = parseRecord(responseBody);
+  return {
+    event: "waitlist_joined",
+    properties: {
+      outcome: outcome(status, answer),
+      status,
+      plan: status < 400 && typeof answer?.plan === "string" ? answer.plan : null,
+    },
+  };
+}
+
+function outcome(status: number, answer: Record<string, unknown> | null): string {
+  if (status < 400) return "ok";
+  const code = isRecord(answer?.error) ? answer.error.code : null;
+  return typeof code === "string" ? code : "unknown";
 }
 
 function hostname(website: string): string | null {

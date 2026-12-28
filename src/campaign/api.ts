@@ -2,6 +2,7 @@
  * Typed client for /api/campaigns. Every response is validated at runtime
  * before use: never trust data from the network.
  */
+import { isRecord, requestJson, text } from "../http";
 
 export interface ResearchPage {
   url: string;
@@ -37,44 +38,11 @@ export interface Campaign {
   createdAt: string;
 }
 
-/** A failure with a message that can be shown to the visitor. */
-export class ApiError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
-
-const UNEXPECTED = "Something went wrong. Please try again.";
 /** Reading several pages or waiting for the AI takes much longer than a normal call. */
 const TIMEOUT_MS = 150_000;
 
-async function request(path: string, init: RequestInit = {}): Promise<Campaign> {
-  let res: Response;
-  try {
-    res = await fetch(`/api/campaigns${path}`, {
-      ...init,
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch {
-    throw new ApiError(
-      "network",
-      "No answer from the server. Check your connection and try again.",
-    );
-  }
-  const data: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
-    const error = isRecord(data) && isRecord(data.error) ? data.error : {};
-    throw new ApiError(text(error.code) || "unknown", text(error.message) || UNEXPECTED);
-  }
-  const campaign = parseCampaign(data);
-  if (!campaign) throw new ApiError("bad_response", UNEXPECTED);
-  return campaign;
-}
+const request = (path: string, init: RequestInit = {}): Promise<Campaign> =>
+  requestJson(`/api/campaigns${path}`, init, TIMEOUT_MS, parseCampaign);
 
 export const createCampaign = (companyName: string, website: string): Promise<Campaign> =>
   request("", { method: "POST", body: JSON.stringify({ companyName, website }) });
@@ -145,8 +113,6 @@ function parseDraft(data: unknown): CampaignDraft | null {
   };
 }
 
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
-
 const texts = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
@@ -155,7 +121,3 @@ const records = (value: unknown): Record<string, unknown>[] =>
 
 const isHttps = (value: unknown): boolean =>
   typeof value === "string" && URL.parse(value)?.protocol === "https:";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
