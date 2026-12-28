@@ -39,19 +39,28 @@ export async function startStack(): Promise<Stack> {
   const dir = await mkdtemp(join(tmpdir(), "profile-e2e-"));
   const internet = await startFakeInternet();
 
-  // The unchanged backend, with its outgoing requests sent to the fake internet.
+  // The unchanged backend, with its outgoing requests and its hosted browser
+  // replaced by the fake internet.
   await writeFile(
     join(dir, "entry.ts"),
-    `const realFetch = globalThis.fetch;
+    `import backend from ${JSON.stringify(join(backend, "src/index.ts"))};
+     const realFetch = globalThis.fetch;
+     const internet = "http://127.0.0.1:${String(internet.port)}/";
      globalThis.fetch = (input, init) => {
        const request = new Request(input instanceof URL ? input.href : input, init);
        const headers = new Headers(request.headers);
        headers.set("x-url", request.url);
-       return realFetch("http://127.0.0.1:${String(internet.port)}/", {
+       return realFetch(internet, {
          method: request.method, headers, body: request.body, redirect: "manual",
        });
      };
-     export { default } from ${JSON.stringify(join(backend, "src/index.ts"))};`,
+     const BROWSER = {
+       quickAction: (_action, { url }) =>
+         realFetch(internet, { headers: { "x-url": url, "x-browser": "1" } }),
+     };
+     export default {
+       fetch: (request, env, ctx) => backend.fetch(request, { ...env, BROWSER }, ctx),
+     };`,
   );
   const { rawConfig } = experimental_readRawConfig({ config: join(backend, "wrangler.jsonc") });
   const config = join(dir, "wrangler.json");
@@ -60,6 +69,7 @@ export async function startStack(): Promise<Stack> {
     JSON.stringify({
       ...rawConfig,
       $schema: undefined,
+      browser: undefined,
       main: join(dir, "entry.ts"),
       d1_databases: rawConfig.d1_databases?.map((database) => ({
         ...database,
